@@ -1,4 +1,4 @@
-import confusedDuck from "@/assets/confused-duck.png";
+import confusedDuck from "@/assets/psyduck.jpg.asset.json";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -322,7 +322,14 @@ function WorkoutsPage() {
     <AppShell>
       <Dialog open={weekExists} onOpenChange={setWeekExists}>
         <DialogContent className="max-w-sm text-center">
-          <img src={confusedDuck} alt="Confused duck" width={1024} height={1024} loading="lazy" className="mx-auto size-40" />
+          <img
+            src={confusedDuck.url}
+            alt="Confused Psyduck"
+            width={600}
+            height={450}
+            loading="lazy"
+            className="mx-auto w-64 rounded-xl"
+          />
           <DialogHeader>
             <DialogTitle className="text-center">Week already exists?</DialogTitle>
           </DialogHeader>
