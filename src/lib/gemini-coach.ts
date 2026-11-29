@@ -61,8 +61,8 @@ What to do: review what got done, what was skipped, how the weights moved and ho
 /** Output contract repeated in every check-in so a fresh chat still replies in a shape the site can read. */
 export const COACH_JSON_RULES = `Rules for the JSON:
 1. "muscle_group" must be one of the six exact headers listed above.
-2. "primary_muscles" (usually 1-2, more only when a compound move genuinely has more main movers) and "supporting_muscles" (0 or more) must ONLY use the exact body-area names listed above.
-3. Repeat one { "reps": <integer>, "weight": <number> } object inside "sets" for every prescribed set (e.g., 3 objects for 3 sets). Every exercise needs at least one set; reps are whole numbers and weights are plain numbers (no ranges, units, or text inside JSON; put rep ranges and per-hand weights in "notes").
+2. "primary_muscles" (usually 1-2; 3 only for a multi-joint compound (✪) whose main movers genuinely number three) and "supporting_muscles" (0 or more) must ONLY use the exact body-area names listed above.
+3. Repeat one object like { "reps": 10, "weight": 40 } inside "sets" for every prescribed set (e.g., 3 objects for 3 sets). Every exercise needs at least one set; reps are whole numbers and weights are plain numbers (no ranges, units, or text inside JSON; put rep ranges and per-hand weights in "notes").
 4. Match exercise names case-insensitively after trimming whitespace so existing library exercises never duplicate.
 5. No trailing commas and no comments inside the JSON.
 6. Only include dates inside the week I asked you to plan.`;
@@ -111,12 +111,12 @@ Plan next week from ${o.plannedWeek} (Sunday) to ${addDays(o.plannedWeek, 6)} (S
 {
   "summary": "120-200 word review of last week",
   "workouts": [
-    { "date": "YYYY-MM-DD", "title": "Day name", "notes": "form cues and rep ranges",
+    { "date": "YYYY-MM-DD", "title": "Chest A (Heavy Press)", "notes": "form cues and rep ranges",
       "exercises": [
-        { "name": "exact library name, or a new standard name",
-          "muscle_group": one of ${TRAINER_MUSCLE_GROUPS.map((g) => `"${g}"`).join(", ")},
-          "primary_muscles": [usually 1-2, more for compound moves, of the body areas below],
-          "supporting_muscles": [body areas below],
+        { "name": "Flat Dumbbell Bench Press",
+          "muscle_group": "Chest",
+          "primary_muscles": ["Chest"],
+          "supporting_muscles": ["Front shoulders", "Triceps"],
           "sets": [ { "reps": 10, "weight": 40 } ] } ] } ]
 }
 Body areas: ${TRAINER_MUSCLE_AREAS.join(", ")}.

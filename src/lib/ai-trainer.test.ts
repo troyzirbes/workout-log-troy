@@ -85,7 +85,9 @@ describe("coachCheckIn", () => {
     expect(text).toContain("No trailing commas and no comments inside the JSON.");
     expect(text).toContain("Only include dates inside the week I asked you to plan.");
     expect(text).toContain("2026-12-06 (Sunday) to 2026-12-12 (Saturday)");
-    expect(text).toContain("usually 1-2, more only when a compound move genuinely has more main movers");
+    expect(text).toContain("usually 1-2; 3 only for a multi-joint compound");
+    expect(text).toContain('{ "reps": 10, "weight": 40 }');
+    expect(text).toContain('"muscle_group": "Chest"');
   });
 
   it("says so when nothing was logged", () => {
