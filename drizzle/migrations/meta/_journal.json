@@ -8,6 +8,13 @@
       "when": 1795557275288,
       "tag": "0000_add_workout_exercise_completion",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795957086712,
+      "tag": "0001_add_trainer_week_reviews",
+      "breakpoints": true
     }
   ]
 }

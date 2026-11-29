@@ -51,6 +51,7 @@ export type Database = {
       }
       exercises: {
         Row: {
+          ai_added_at: string | null
           created_at: string
           gif_url: string | null
           id: string
@@ -59,6 +60,7 @@ export type Database = {
           notes: string | null
         }
         Insert: {
+          ai_added_at?: string | null
           created_at?: string
           gif_url?: string | null
           id?: string
@@ -67,12 +69,34 @@ export type Database = {
           notes?: string | null
         }
         Update: {
+          ai_added_at?: string | null
           created_at?: string
           gif_url?: string | null
           id?: string
           muscle_group?: string | null
           name?: string
           notes?: string | null
+        }
+        Relationships: []
+      }
+      week_reviews: {
+        Row: {
+          created_at: string
+          id: string
+          summary: string
+          week_start: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          summary: string
+          week_start: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          summary?: string
+          week_start?: string
         }
         Relationships: []
       }

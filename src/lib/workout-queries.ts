@@ -6,6 +6,7 @@ export type Exercise = {
   muscle_group: string | null;
   gif_url: string | null;
   notes: string | null;
+  ai_added_at?: string | null;
 };
 
 export const MUSCLE_GROUP_ORDER = [

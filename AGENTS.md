@@ -12,3 +12,5 @@
 - Keep standard exercise muscle recruitment in a browser-safe lookup keyed by normalized exercise name; workout details use it without changing saved muscle-group categories or workout data.
 - Use handle-only dnd-kit sorting for workout exercises and persist their existing position fields; isolating drag activation preserves scrolling and set-input interactions.
 - Keep exercise feeling cues in a browser-safe normalized-name lookup with a safe fallback; render them alongside each sortable exercise without changing workout records.
+- AI trainer: one signed-in server function (src/lib/ai-trainer.*) calls Gemini via @lovable.dev/ai-gateway, saves the review on the reviewed week (week_reviews) and next week's workouts directly, reusing library exercises by normalized name; this keeps Gemini in charge without a review step.
+- Trainer-added exercises are marked with exercises.ai_added_at and show a pulsing "New" label for a fixed window; no separate flag to clear.

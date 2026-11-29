@@ -9,6 +9,7 @@ import { GifPicker } from "@/components/GifPicker";
 import { supabase } from "@/integrations/supabase/client";
 import { exercisesQuery, groupExercisesByMuscleGroup } from "@/lib/workout-queries";
 import { Button } from "@/components/ui/button";
+import { NewExerciseBadge } from "@/components/NewExerciseBadge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -189,8 +190,9 @@ function ExercisesPage() {
                     </div>
                   )}
                   <div className="flex items-start justify-between gap-3 p-4">
-                    <div className="min-w-0">
+                    <div className="flex min-w-0 items-center gap-2">
                       <h3 className="truncate font-display text-lg font-semibold">{ex.name}</h3>
+                      <NewExerciseBadge aiAddedAt={ex.ai_added_at} />
                     </div>
                     <div className="flex shrink-0 gap-1">
                       <Button

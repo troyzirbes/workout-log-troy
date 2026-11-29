@@ -1,7 +1,9 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { CalendarDays, CalendarPlus, CheckCircle2, ClipboardCopy, Plus, Trash2 } from "lucide-react";
+import { CalendarDays, CalendarPlus, CheckCircle2, ClipboardCopy, Plus, Sparkles, Trash2 } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { planWeekWithTrainer } from "@/lib/ai-trainer.functions";
 import { toast } from "sonner";
 import { formatWeeklySummary, type SummaryWorkout } from "@/lib/weekly-summary";
 import { isWorkoutComplete } from "@/lib/workout-completion";
@@ -82,6 +84,35 @@ function weekStart(value: string) {
   const dt = new Date(y, m - 1, d);
   dt.setDate(dt.getDate() - dt.getDay());
   return dt;
+}
+
+function isoDate(d: Date) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+const weekReviewsQuery = {
+  queryKey: ["week-reviews"],
+  queryFn: async () => {
+    const { data, error } = await supabase.from("week_reviews").select("week_start, summary, created_at");
+    if (error) throw error;
+    return new Map((data ?? []).map((r) => [r.week_start, r]));
+  },
+};
+
+function WeekReview({ summary, createdAt }: { summary: string; createdAt: string }) {
+  return (
+    <div className="mb-4 rounded-xl border border-primary/30 bg-gradient-to-br from-primary/10 via-background/60 to-accent/20 p-4">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <p className="flex items-center gap-2 font-display text-sm font-semibold text-primary">
+          <Sparkles className="size-4" /> Trainer review · Gemini
+        </p>
+        <span className="text-xs text-muted-foreground">
+          {new Date(createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+        </span>
+      </div>
+      <p className="whitespace-pre-line text-sm leading-relaxed">{summary}</p>
+    </div>
+  );
 }
 
 function weekLabel(start: Date) {
@@ -215,6 +246,23 @@ function WorkoutsPage() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const { data: workouts = [], isLoading } = useQuery(workoutListQuery);
+  const { data: reviews } = useQuery(weekReviewsQuery);
+  const runTrainer = useServerFn(planWeekWithTrainer);
+  const trainer = useMutation({
+    mutationFn: () => runTrainer(),
+    onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: ["workouts"] });
+      qc.invalidateQueries({ queryKey: ["week-reviews"] });
+      qc.invalidateQueries({ queryKey: ["exercises"] });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      const extra = res.newExercises.length ? ` Added ${res.newExercises.length} new exercise${res.newExercises.length === 1 ? "" : "s"}.` : "";
+      toast.success(`Gemini reviewed your week and planned ${res.workouts} workout${res.workouts === 1 ? "" : "s"}.${extra}`);
+    },
+    onError: () => toast.error("Gemini couldn't plan your week. Please try again."),
+  });
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -266,6 +314,12 @@ function WorkoutsPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+        {workouts.length > 0 && (
+          <Button disabled={trainer.isPending} onClick={() => trainer.mutate()} className="bg-linear-to-r from-primary to-fuchsia-500">
+            <Sparkles className={trainer.isPending ? "size-4 animate-spin" : "size-4"} />
+            {trainer.isPending ? "Gemini is planning…" : "Review & plan with Gemini"}
+          </Button>
+        )}
         {workouts.length > 0 && (
           <Button
             variant="outline"
@@ -366,6 +420,12 @@ function WorkoutsPage() {
                   </Button>
                 </div>
               </div>
+              {reviews?.get(isoDate(week.start)) && (
+                <WeekReview
+                  summary={reviews.get(isoDate(week.start))!.summary}
+                  createdAt={reviews.get(isoDate(week.start))!.created_at}
+                />
+              )}
               <div className="flex flex-col gap-4 md:flex-row md:items-start">
                 <ul className="min-w-0 flex-1 space-y-3">
                   {week.workouts.map((w) => (

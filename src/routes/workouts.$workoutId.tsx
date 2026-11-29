@@ -21,6 +21,8 @@ import {
   Trash2,
 } from "lucide-react";
 
+import { isNewTrainerExercise } from "@/lib/ai-trainer";
+import { NewExerciseBadge } from "@/components/NewExerciseBadge";
 import { AppShell } from "@/components/AppShell";
 import { AnatomyMap } from "@/components/AnatomyMap";
 import { SortableExercise } from "@/components/SortableExercise";
@@ -515,7 +517,7 @@ function WorkoutDetail() {
                 <SelectLabel>{group}</SelectLabel>
                 {items.map((e) => (
                   <SelectItem key={e.id} value={e.id}>
-                    {e.name}
+                    {e.name}{isNewTrainerExercise(e.ai_added_at) ? " ✨ New" : ""}
                   </SelectItem>
                 ))}
               </SelectGroup>
@@ -600,6 +602,7 @@ function WorkoutDetail() {
                       <h2 className="font-display text-lg font-semibold">
                         {entry.exercises.name}
                       </h2>
+                      <NewExerciseBadge aiAddedAt={entry.exercises.ai_added_at} />
                       {entry.weight_direction === "up" && (
                         <ArrowUp className="size-5 text-success" aria-label="Increase weights next time" />
                       )}

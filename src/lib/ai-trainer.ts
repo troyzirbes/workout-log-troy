@@ -1,0 +1,71 @@
+import { z } from "zod";
+
+export const TRAINER_MUSCLE_GROUPS = [
+  "Chest",
+  "Back & Posterior Neck",
+  "Arms",
+  "Shoulders & Lateral Neck",
+  "Quads & Calves",
+  "Glutes & Hamstrings",
+] as const;
+
+/** How long a trainer-added exercise keeps its flashing "New" label. */
+export const NEW_EXERCISE_DAYS = 14;
+
+export function isNewTrainerExercise(aiAddedAt: string | null | undefined, now = new Date()) {
+  if (!aiAddedAt) return false;
+  return now.getTime() - new Date(aiAddedAt).getTime() < NEW_EXERCISE_DAYS * 86_400_000;
+}
+
+export const trainerPlanSchema = z.object({
+  summary: z.string().min(1),
+  workouts: z
+    .array(
+      z.object({
+        date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        title: z.string().min(1),
+        notes: z.string(),
+        exercises: z
+          .array(
+            z.object({
+              name: z.string().min(1),
+              muscle_group: z.enum(TRAINER_MUSCLE_GROUPS),
+              sets: z
+                .array(z.object({ reps: z.number().int().min(0), weight: z.number().min(0) }))
+                .min(1),
+            }),
+          )
+          .min(1),
+      }),
+    )
+    .min(1),
+});
+export type TrainerPlan = z.infer<typeof trainerPlanSchema>;
+
+/** Sunday (YYYY-MM-DD) starting the week that contains `date`. */
+export function sundayOf(date: string): string {
+  const [y, m, d] = date.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  dt.setUTCDate(dt.getUTCDate() - dt.getUTCDay());
+  return dt.toISOString().slice(0, 10);
+}
+
+export function addDays(date: string, days: number): string {
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+/** Planned workouts must land inside the Sunday–Saturday week being planned. */
+export function isInWeek(date: string, weekStart: string) {
+  return date >= weekStart && date <= addDays(weekStart, 6);
+}
+
+export function normalizeExerciseName(name: string) {
+  return name.replace(/[✪➭]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+/** Match a trainer-chosen name to an existing library exercise, ignoring symbols and case. */
+export function findLibraryExercise<T extends { name: string }>(library: T[], name: string) {
+  const key = normalizeExerciseName(name);
+  return library.find((e) => normalizeExerciseName(e.name) === key);
+}
