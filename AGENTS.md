@@ -10,6 +10,7 @@
 <!-- LOVABLE:END -->
 
 - Keep standard exercise muscle recruitment in a browser-safe lookup keyed by normalized exercise name; workout details use it without changing saved muscle-group categories or workout data.
+- Trainer-added exercises store Gemini-chosen primary_muscles/supporting_muscles (limited to body-map area names); queries register them into the muscle lookup as a fallback, and built-in labels always win.
 - Use handle-only dnd-kit sorting for workout exercises and persist their existing position fields; isolating drag activation preserves scrolling and set-input interactions.
 - Keep exercise feeling cues in a browser-safe normalized-name lookup with a safe fallback; render them alongside each sortable exercise without changing workout records.
 - AI trainer: one signed-in server function (src/lib/ai-trainer.*) calls Gemini via @lovable.dev/ai-gateway, saves the review on the reviewed week (week_reviews) and next week's workouts directly, reusing library exercises by normalized name; this keeps Gemini in charge without a review step.

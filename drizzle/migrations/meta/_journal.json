@@ -15,6 +15,13 @@
       "when": 1795957086712,
       "tag": "0001_add_trainer_week_reviews",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795957708372,
+      "tag": "0002_exercise_trainer_muscles",
+      "breakpoints": true
     }
   ]
 }

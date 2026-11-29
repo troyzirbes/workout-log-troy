@@ -9,6 +9,14 @@ export const TRAINER_MUSCLE_GROUPS = [
   "Glutes & Hamstrings",
 ] as const;
 
+/** Body areas Gemini may tag on new exercises; each matches a body-map region. */
+export const TRAINER_MUSCLE_AREAS = [
+  "Upper chest", "Lower chest", "Chest", "Front shoulders", "Side shoulders", "Rear shoulders",
+  "Upper traps", "Mid-back", "Lats", "Biceps", "Brachialis", "Triceps", "Forearms", "Core",
+  "Obliques", "Lower-back stabilizers", "Quads", "Inner thighs", "Calves", "Glutes",
+  "Side glutes", "Hamstrings",
+] as const;
+
 /** How long a trainer-added exercise keeps its flashing "New" label. */
 export const NEW_EXERCISE_DAYS = 14;
 
@@ -30,6 +38,8 @@ export const trainerPlanSchema = z.object({
             z.object({
               name: z.string().min(1),
               muscle_group: z.enum(TRAINER_MUSCLE_GROUPS),
+              primary_muscles: z.array(z.enum(TRAINER_MUSCLE_AREAS)),
+              supporting_muscles: z.array(z.enum(TRAINER_MUSCLE_AREAS)),
               sets: z
                 .array(z.object({ reps: z.number().int().min(0), weight: z.number().min(0) }))
                 .min(1),

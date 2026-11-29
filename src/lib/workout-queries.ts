@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { registerSavedMuscles } from "@/lib/exercise-muscles";
 
 export type Exercise = {
   id: string;
@@ -7,6 +8,8 @@ export type Exercise = {
   gif_url: string | null;
   notes: string | null;
   ai_added_at?: string | null;
+  primary_muscles?: string[] | null;
+  supporting_muscles?: string[] | null;
 };
 
 export const MUSCLE_GROUP_ORDER = [
@@ -95,6 +98,7 @@ export const exercisesQuery = {
       .select("*")
       .order("name");
     if (error) throw error;
+    registerSavedMuscles(data ?? []);
     return (data ?? []) as Exercise[];
   },
 };
@@ -125,6 +129,7 @@ export const workoutDetailQuery = (id: string) => ({
       ]);
     if (wErr) throw wErr;
     if (eErr) throw eErr;
+    registerSavedMuscles(((entries ?? []) as unknown as WorkoutExercise[]).map((e) => e.exercises));
     const list = ((entries ?? []) as unknown as WorkoutExercise[]).map((entry) => ({
       ...entry,
       exercise_sets: [...(entry.exercise_sets ?? [])].sort(

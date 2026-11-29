@@ -58,6 +58,8 @@ export type Database = {
           muscle_group: string | null
           name: string
           notes: string | null
+          primary_muscles: string[] | null
+          supporting_muscles: string[] | null
         }
         Insert: {
           ai_added_at?: string | null
@@ -67,6 +69,8 @@ export type Database = {
           muscle_group?: string | null
           name: string
           notes?: string | null
+          primary_muscles?: string[] | null
+          supporting_muscles?: string[] | null
         }
         Update: {
           ai_added_at?: string | null
@@ -76,6 +80,8 @@ export type Database = {
           muscle_group?: string | null
           name?: string
           notes?: string | null
+          primary_muscles?: string[] | null
+          supporting_muscles?: string[] | null
         }
         Relationships: []
       }

@@ -54,10 +54,31 @@ const EXERCISE_MUSCLES: Record<string, MuscleTargets> = {
   "dumbbell rdl to bent-over row (hybrid)": { primary: ["Hamstrings (back thighs)", "Glutes", "Mid-back (rhomboids & traps)", "Lats (sides of back)"], supporting: ["Lower-back stabilizers", "Biceps", "Forearms (grip)"] },
 };
 
+// Muscle areas saved on exercises (filled in by the Gemini trainer for
+// exercises it adds); the built-in list above always wins.
+const SAVED_MUSCLES = new Map<string, MuscleTargets>();
+
+type SavedMuscleRow = {
+  name: string;
+  primary_muscles?: string[] | null;
+  supporting_muscles?: string[] | null;
+};
+
+export function registerSavedMuscles(rows: (SavedMuscleRow | null | undefined)[]) {
+  for (const row of rows) {
+    if (!row?.primary_muscles?.length) continue;
+    SAVED_MUSCLES.set(row.name.replace(/[✪➭]/g, "").trim().toLowerCase(), {
+      primary: row.primary_muscles,
+      supporting: row.supporting_muscles ?? [],
+    });
+  }
+}
+
 export function getExerciseMuscles(name: string): MuscleTargets | undefined {
   // "✪ " marks compound exercises and "➭ " marks gym machines; the lookup is
   // keyed by the plain name.
-  return EXERCISE_MUSCLES[name.replace(/[✪➭]/g, "").trim().toLowerCase()];
+  const key = name.replace(/[✪➭]/g, "").trim().toLowerCase();
+  return EXERCISE_MUSCLES[key] ?? SAVED_MUSCLES.get(key);
 }
 
 // Labels that describe the same area under different names, so a workout

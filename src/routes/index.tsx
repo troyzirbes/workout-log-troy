@@ -9,6 +9,7 @@ import { formatWeeklySummary, type SummaryWorkout } from "@/lib/weekly-summary";
 import { isWorkoutComplete } from "@/lib/workout-completion";
 import { nextWeekDate } from "@/lib/workout-template";
 
+import { registerSavedMuscles } from "@/lib/exercise-muscles";
 import { AppShell } from "@/components/AppShell";
 import { AnatomyHeatMap } from "@/components/AnatomyMap";
 import { supabase } from "@/integrations/supabase/client";
@@ -62,7 +63,7 @@ type ListWorkout = {
   date: string;
   workout_exercises: {
     completed: boolean;
-    exercises: { name: string } | null;
+    exercises: { name: string; primary_muscles: string[] | null; supporting_muscles: string[] | null } | null;
   }[];
 };
 
@@ -71,10 +72,12 @@ const workoutListQuery = {
   queryFn: async (): Promise<ListWorkout[]> => {
     const { data, error } = await supabase
       .from("workouts")
-      .select("id, title, date, workout_exercises(completed, exercises(name))")
+      .select("id, title, date, workout_exercises(completed, exercises(name, primary_muscles, supporting_muscles))")
       .order("date", { ascending: false });
     if (error) throw error;
-    return (data ?? []) as unknown as ListWorkout[];
+    const list = (data ?? []) as unknown as ListWorkout[];
+    registerSavedMuscles(list.flatMap((w) => w.workout_exercises.map((e) => e.exercises)));
+    return list;
   },
 };
 

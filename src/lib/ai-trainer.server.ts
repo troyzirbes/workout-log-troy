@@ -6,6 +6,7 @@ import {
   findLibraryExercise,
   isInWeek,
   sundayOf,
+  TRAINER_MUSCLE_AREAS,
   TRAINER_MUSCLE_GROUPS,
   trainerPlanSchema,
   type TrainerPlan,
@@ -53,10 +54,12 @@ const planJsonSchema = {
             items: {
               type: "object",
               additionalProperties: false,
-              required: ["name", "muscle_group", "sets"],
+              required: ["name", "muscle_group", "primary_muscles", "supporting_muscles", "sets"],
               properties: {
                 name: { type: "string" },
                 muscle_group: { type: "string", enum: [...TRAINER_MUSCLE_GROUPS] },
+                primary_muscles: { type: "array", items: { type: "string", enum: [...TRAINER_MUSCLE_AREAS] } },
+                supporting_muscles: { type: "array", items: { type: "string", enum: [...TRAINER_MUSCLE_AREAS] } },
                 sets: {
                   type: "array",
                   items: {
@@ -129,6 +132,7 @@ Rules:
 - summary: a friendly review of last week for Troy in plain text (about 120-200 words): what got done, what was skipped (completed: no), progress, muscle balance, and the focus for next week.
 - workouts: next week's sessions, dated between ${plannedWeek} (Sunday) and ${addDays(plannedWeek, 6)} (Saturday). Rest days simply have no workout.
 - Prefer exercises from the library, using their exact names. You may add a new exercise when it genuinely helps; give it a clear standard name and the correct muscle_group.
+- For every exercise give primary_muscles (1-2 main movers) and supporting_muscles (helpers) from the allowed areas; these drive the muscle labels and body map for new exercises.
 - muscle_group must be one of the six headers; core/oblique moves go under "Back & Posterior Neck".
 - weight is total pounds (both dumbbells combined, or the single dumbbell for one-dumbbell moves); use 0 for bodyweight. For "Stair Climber", reps = steps and weight = minutes.
 - Use his "next-time weight" choices (up/same/down) and completion to set progression. Put form cues and ranges in each workout's notes.`;
@@ -196,7 +200,13 @@ Rules:
         if (!match) {
           const { data: created, error: exErr } = await supabase
             .from("exercises")
-            .insert({ name: ex.name.trim(), muscle_group: ex.muscle_group, ai_added_at: new Date().toISOString() })
+            .insert({
+              name: ex.name.trim(),
+              muscle_group: ex.muscle_group,
+              ai_added_at: new Date().toISOString(),
+              primary_muscles: ex.primary_muscles.length ? ex.primary_muscles : null,
+              supporting_muscles: ex.supporting_muscles.filter((m) => !ex.primary_muscles.includes(m)),
+            })
             .select("id, name, muscle_group")
             .single();
           if (exErr) throw exErr;
