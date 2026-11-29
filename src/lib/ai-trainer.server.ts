@@ -7,6 +7,7 @@ import {
   weekStartUtc,
   findLibraryExercise,
   isInWeek,
+  pickTrainerWeek,
   sundayOf,
   TRAINER_MUSCLE_AREAS,
   TRAINER_MUSCLE_GROUPS,
@@ -18,7 +19,7 @@ type Db = SupabaseClient<Database>;
 
 export type TrainerResult =
   | { ok: true; reviewedWeek: string; plannedWeek: string; workouts: number; newExercises: string[] }
-  | { ok: false; error: string };
+  | { ok: false; error: string; reason?: "week_exists" };
 
 export async function weeklyTrainerSpend(supabase: Db) {
   const { data, error } = await supabase.from("trainer_runs").select("est_credits").gte("created_at", weekStartUtc());
@@ -104,17 +105,18 @@ function describeWeek(rows: WeekRow[]) {
 }
 
 export async function runTrainer(supabase: Db): Promise<TrainerResult> {
-  const { data: latest, error: latestErr } = await supabase
+  const { data: all, error: allErr } = await supabase
     .from("workouts")
-    .select("date")
-    .order("date", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (latestErr) throw latestErr;
-  if (!latest) return { ok: false, error: "Log at least one week of workouts first." };
-
-  const reviewedWeek = sundayOf(latest.date);
-  const plannedWeek = addDays(reviewedWeek, 7);
+    .select("date, workout_exercises(completed)");
+  if (allErr) throw allErr;
+  const pick = pickTrainerWeek(
+    (all ?? []).map((w) => ({ date: w.date, exercises: w.workout_exercises ?? [] })),
+  );
+  if (pick.status === "none") {
+    return { ok: false, error: "Mark at least one workout Done first — Gemini reviews the latest week with a Done workout." };
+  }
+  if (pick.status === "exists") return { ok: false, reason: "week_exists", error: "Next week already exists." };
+  const { reviewedWeek, plannedWeek } = pick;
 
   const [{ data: weekData, error: weekErr }, { data: library, error: libErr }] = await Promise.all([
     supabase

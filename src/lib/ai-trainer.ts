@@ -100,3 +100,22 @@ export function weekStartUtc(now = new Date()) {
   d.setUTCDate(d.getUTCDate() - d.getUTCDay());
   return d.toISOString();
 }
+
+export type TrainerWeekPick =
+  | { status: "none" }
+  | { status: "exists"; reviewedWeek: string; plannedWeek: string }
+  | { status: "ok"; reviewedWeek: string; plannedWeek: string };
+
+/** Reviewed week = latest Sunday-start week with a Done workout (every exercise completed); planned week must be empty. */
+export function pickTrainerWeek(workouts: { date: string; exercises: { completed: boolean }[] }[]): TrainerWeekPick {
+  const done = workouts
+    .filter((w) => w.exercises.length > 0 && w.exercises.every((e) => e.completed))
+    .map((w) => w.date)
+    .sort();
+  const latest = done[done.length - 1];
+  if (!latest) return { status: "none" };
+  const reviewedWeek = sundayOf(latest);
+  const plannedWeek = addDays(reviewedWeek, 7);
+  const exists = workouts.some((w) => w.date >= plannedWeek);
+  return { status: exists ? "exists" : "ok", reviewedWeek, plannedWeek };
+}

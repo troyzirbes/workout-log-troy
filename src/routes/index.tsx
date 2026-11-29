@@ -1,3 +1,4 @@
+import confusedDuck from "@/assets/confused-duck.png";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -263,6 +264,10 @@ function WorkoutsPage() {
       qc.invalidateQueries({ queryKey: ["exercises"] });
       qc.invalidateQueries({ queryKey: ["trainer-spend"] });
       if (!res.ok) {
+        if (res.reason === "week_exists") {
+          setWeekExists(true);
+          return;
+        }
         toast.error(res.error);
         return;
       }
@@ -272,6 +277,7 @@ function WorkoutsPage() {
     onError: () => toast.error("Gemini couldn't plan your week. Please try again."),
   });
   const [open, setOpen] = useState(false);
+  const [weekExists, setWeekExists] = useState(false);
   const [title, setTitle] = useState("");
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [notes, setNotes] = useState("");
@@ -314,6 +320,18 @@ function WorkoutsPage() {
 
   return (
     <AppShell>
+      <Dialog open={weekExists} onOpenChange={setWeekExists}>
+        <DialogContent className="max-w-sm text-center">
+          <img src={confusedDuck} alt="Confused duck" width={1024} height={1024} loading="lazy" className="mx-auto size-40" />
+          <DialogHeader>
+            <DialogTitle className="text-center">Week already exists?</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            The week after your latest Done workout is already planned, so Gemini didn't change anything.
+          </p>
+          <Button onClick={() => setWeekExists(false)}>Got it</Button>
+        </DialogContent>
+      </Dialog>
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold">Workouts</h1>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { estimateCredits, findLibraryExercise, isInWeek, isNewTrainerExercise, isOverGuardrail, sundayOf, weekStartUtc } from "./ai-trainer";
+import { pickTrainerWeek } from "./ai-trainer";
 
 describe("AI trainer planning rules", () => {
   it("weeks run Sunday to Saturday", () => {
@@ -33,5 +34,24 @@ describe("weekly credit guardrail", () => {
   });
   it("weeks reset on Sunday", () => {
     expect(weekStartUtc(new Date("2026-12-02T15:00:00Z"))).toBe("2026-11-29T00:00:00.000Z");
+  });
+});
+
+describe("pickTrainerWeek", () => {
+  const done = [{ completed: true }];
+  const open = [{ completed: false }];
+  it("reviews the latest week with a Done workout, even mid-week", () => {
+    expect(pickTrainerWeek([{ date: "2026-11-24", exercises: done }, { date: "2026-11-29", exercises: done }, { date: "2026-12-01", exercises: open }]))
+      .toEqual({ status: "ok", reviewedWeek: "2026-11-29", plannedWeek: "2026-12-06" });
+  });
+  it("ignores weeks with no Done workout", () => {
+    expect(pickTrainerWeek([{ date: "2026-11-24", exercises: done }, { date: "2026-11-30", exercises: open }]))
+      .toEqual({ status: "exists", reviewedWeek: "2026-11-22", plannedWeek: "2026-11-29" });
+  });
+  it("does nothing when the next week already has workouts", () => {
+    expect(pickTrainerWeek([{ date: "2026-11-29", exercises: done }, { date: "2026-12-07", exercises: open }]).status).toBe("exists");
+  });
+  it("needs a Done workout", () => {
+    expect(pickTrainerWeek([{ date: "2026-11-29", exercises: open }]).status).toBe("none");
   });
 });
