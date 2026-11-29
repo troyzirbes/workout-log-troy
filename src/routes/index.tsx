@@ -3,7 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { CalendarDays, CalendarPlus, CheckCircle2, ClipboardCopy, Plus, Sparkles, Trash2 } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
-import { planWeekWithTrainer } from "@/lib/ai-trainer.functions";
+import { getTrainerSpend, planWeekWithTrainer } from "@/lib/ai-trainer.functions";
+import { isOverGuardrail, WEEKLY_CREDIT_GUARDRAIL } from "@/lib/ai-trainer";
 import { toast } from "sonner";
 import { formatWeeklySummary, type SummaryWorkout } from "@/lib/weekly-summary";
 import { isWorkoutComplete } from "@/lib/workout-completion";
@@ -251,12 +252,22 @@ function WorkoutsPage() {
   const { data: workouts = [], isLoading } = useQuery(workoutListQuery);
   const { data: reviews } = useQuery(weekReviewsQuery);
   const runTrainer = useServerFn(planWeekWithTrainer);
+  const fetchSpend = useServerFn(getTrainerSpend);
+  const { data: spend } = useQuery({ queryKey: ["trainer-spend"], queryFn: () => fetchSpend() });
+  const overGuardrail = isOverGuardrail(spend?.spentThisWeek ?? 0);
   const trainer = useMutation({
-    mutationFn: () => runTrainer(),
+    mutationFn: (confirmOverLimit: boolean) => runTrainer({ data: { confirmOverLimit } }),
     onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ["workouts"] });
       qc.invalidateQueries({ queryKey: ["week-reviews"] });
       qc.invalidateQueries({ queryKey: ["exercises"] });
+      qc.invalidateQueries({ queryKey: ["trainer-spend"] });
+      if (!res.ok && "needsConfirm" in res) {
+        if (window.confirm(`Gemini has used about ${res.spentThisWeek.toFixed(2)} credits this week, past your ${WEEKLY_CREDIT_GUARDRAIL}-credit guardrail. Run it anyway?`)) {
+          trainer.mutate(true);
+        }
+        return;
+      }
       if (!res.ok) {
         toast.error(res.error);
         return;
@@ -318,10 +329,15 @@ function WorkoutsPage() {
         </div>
         <div className="flex flex-wrap gap-2">
         {workouts.length > 0 && (
-          <Button disabled={trainer.isPending} onClick={() => trainer.mutate()} className="bg-linear-to-r from-primary to-fuchsia-500">
+          <Button disabled={trainer.isPending} onClick={() => trainer.mutate(false)} className="bg-linear-to-r from-primary to-fuchsia-500">
             <Sparkles className={trainer.isPending ? "size-4 animate-spin" : "size-4"} />
             {trainer.isPending ? "Gemini is planning…" : "Review & plan with Gemini"}
           </Button>
+        )}
+        {overGuardrail && (
+          <span className="self-center rounded-full bg-destructive/10 px-3 py-1 text-xs font-medium text-destructive">
+            ⚠️ Gemini used ~{spend!.spentThisWeek.toFixed(2)} credits this week (over {WEEKLY_CREDIT_GUARDRAIL})
+          </span>
         )}
         {workouts.length > 0 && (
           <Button

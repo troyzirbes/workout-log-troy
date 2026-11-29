@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findLibraryExercise, isInWeek, isNewTrainerExercise, sundayOf } from "./ai-trainer";
+import { estimateCredits, findLibraryExercise, isInWeek, isNewTrainerExercise, isOverGuardrail, sundayOf, weekStartUtc } from "./ai-trainer";
 
 describe("AI trainer planning rules", () => {
   it("weeks run Sunday to Saturday", () => {
@@ -20,5 +20,18 @@ describe("AI trainer planning rules", () => {
     expect(isNewTrainerExercise("2026-12-10T00:00:00Z", now)).toBe(true);
     expect(isNewTrainerExercise("2026-12-01T00:00:00Z", now)).toBe(false);
     expect(isNewTrainerExercise(null, now)).toBe(false);
+  });
+});
+
+describe("weekly credit guardrail", () => {
+  it("estimates a run from text in and out at Gemini's list price", () => {
+    expect(estimateCredits(490, 1004)).toBeCloseTo(0.01653, 4);
+  });
+  it("flags once a week's Gemini use reaches 1 credit", () => {
+    expect(isOverGuardrail(0.99)).toBe(false);
+    expect(isOverGuardrail(1)).toBe(true);
+  });
+  it("weeks reset on Sunday", () => {
+    expect(weekStartUtc(new Date("2026-12-02T15:00:00Z"))).toBe("2026-11-29T00:00:00.000Z");
   });
 });

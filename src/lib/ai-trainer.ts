@@ -79,3 +79,24 @@ export function findLibraryExercise<T extends { name: string }>(library: T[], na
   const key = normalizeExerciseName(name);
   return library.find((e) => normalizeExerciseName(e.name) === key);
 }
+
+/** Weekly Gemini spend (estimated credits) that triggers a confirmation. */
+export const WEEKLY_CREDIT_GUARDRAIL = 1;
+// google/gemini-3.8-flash list price in credits per token.
+const INPUT_CREDITS_PER_TOKEN = 0.000003;
+const OUTPUT_CREDITS_PER_TOKEN = 0.000015;
+
+export function estimateCredits(inputTokens: number, outputTokens: number) {
+  return inputTokens * INPUT_CREDITS_PER_TOKEN + outputTokens * OUTPUT_CREDITS_PER_TOKEN;
+}
+
+export function isOverGuardrail(spentThisWeek: number) {
+  return spentThisWeek >= WEEKLY_CREDIT_GUARDRAIL;
+}
+
+/** Start (UTC midnight, Sunday) of the calendar week containing `now`. */
+export function weekStartUtc(now = new Date()) {
+  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  d.setUTCDate(d.getUTCDate() - d.getUTCDay());
+  return d.toISOString();
+}

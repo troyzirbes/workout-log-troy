@@ -3,6 +3,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import {
   addDays,
+  estimateCredits,
+  isOverGuardrail,
+  weekStartUtc,
   findLibraryExercise,
   isInWeek,
   sundayOf,
@@ -16,7 +19,14 @@ type Db = SupabaseClient<Database>;
 
 export type TrainerResult =
   | { ok: true; reviewedWeek: string; plannedWeek: string; workouts: number; newExercises: string[] }
-  | { ok: false; error: string };
+  | { ok: false; error: string }
+  | { ok: false; needsConfirm: true; spentThisWeek: number };
+
+export async function weeklyTrainerSpend(supabase: Db) {
+  const { data, error } = await supabase.from("trainer_runs").select("est_credits").gte("created_at", weekStartUtc());
+  if (error) throw error;
+  return (data ?? []).reduce((sum, r) => sum + Number(r.est_credits), 0);
+}
 
 type WeekRow = {
   date: string;
@@ -95,7 +105,10 @@ function describeWeek(rows: WeekRow[]) {
     .join("\n\n");
 }
 
-export async function runTrainer(supabase: Db): Promise<TrainerResult> {
+export async function runTrainer(supabase: Db, confirmOverLimit: boolean): Promise<TrainerResult> {
+  const spentThisWeek = await weeklyTrainerSpend(supabase);
+  if (isOverGuardrail(spentThisWeek) && !confirmOverLimit) return { ok: false, needsConfirm: true, spentThisWeek };
+
   const { data: latest, error: latestErr } = await supabase
     .from("workouts")
     .select("date")
@@ -153,6 +166,14 @@ Rules:
         json_schema: { name: "trainer_plan", schema: planJsonSchema, strict: true },
       },
     });
+    const inputTokens = res.usage?.prompt_tokens ?? 0;
+    const outputTokens = res.usage?.completion_tokens ?? 0;
+    const { error: runErr } = await supabase.from("trainer_runs").insert({
+      input_tokens: inputTokens,
+      output_tokens: outputTokens,
+      est_credits: estimateCredits(inputTokens, outputTokens),
+    });
+    if (runErr) console.error("Couldn't record trainer run", runErr);
     const content = res.choices?.[0]?.message?.content;
     const text = typeof content === "string" ? content : "";
     const parsed = trainerPlanSchema.safeParse(JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, "")));

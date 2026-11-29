@@ -85,6 +85,30 @@ export type Database = {
         }
         Relationships: []
       }
+      trainer_runs: {
+        Row: {
+          created_at: string
+          est_credits: number
+          id: string
+          input_tokens: number
+          output_tokens: number
+        }
+        Insert: {
+          created_at?: string
+          est_credits?: number
+          id?: string
+          input_tokens?: number
+          output_tokens?: number
+        }
+        Update: {
+          created_at?: string
+          est_credits?: number
+          id?: string
+          input_tokens?: number
+          output_tokens?: number
+        }
+        Relationships: []
+      }
       week_reviews: {
         Row: {
           created_at: string
