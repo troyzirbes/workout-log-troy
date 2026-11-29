@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { findLibraryExercise, isInWeek, isNewTrainerExercise, sundayOf } from "./ai-trainer";
-import { parseGeminiPlan } from "./gemini-coach";
+import { findLibraryExercise, isInWeek, isNewTrainerExercise, sundayOf, type TrainerPlan } from "./ai-trainer";
+import { coachCheckIn, parseGeminiPlan, splitPlanDays } from "./gemini-coach";
 import { pickTrainerWeek } from "./ai-trainer";
 
 describe("AI trainer planning rules", () => {
@@ -62,5 +62,57 @@ describe("pickTrainerWeek", () => {
   });
   it("needs a Done workout", () => {
     expect(pickTrainerWeek([{ date: "2026-11-29", exercises: open }]).status).toBe("none");
+  });
+});
+
+describe("coachCheckIn", () => {
+  const text = coachCheckIn({
+    reviewedWeek: "2026-11-29",
+    plannedWeek: "2026-12-06",
+    logText: "2026-11-29 — Chest A\n  - Flat Dumbbell Bench Press: 10x40 | completed: yes | next-time weight: up",
+    libraryText: "Chest: Flat Dumbbell Bench Press",
+  });
+
+  it("repeats the log-reading conventions so a brand-new Gemini chat understands the paste", () => {
+    expect(text).toContain("total pounds");
+    expect(text).toContain("reps = steps and weight = minutes");
+    expect(text).toContain("Core and oblique moves go under \"Back & Posterior Neck\"");
+    expect(text).toContain("✪");
+    expect(text).toContain("➭");
+  });
+
+  it("repeats the JSON rules and the exact week to plan", () => {
+    expect(text).toContain("No trailing commas and no comments inside the JSON.");
+    expect(text).toContain("Only include dates inside the week I asked you to plan.");
+    expect(text).toContain("2026-12-06 (Sunday) to 2026-12-12 (Saturday)");
+    expect(text).toContain("usually 1-2, more only when a compound move genuinely has more main movers");
+  });
+
+  it("says so when nothing was logged", () => {
+    const empty = coachCheckIn({ reviewedWeek: "2026-11-29", plannedWeek: "2026-12-06", logText: "", libraryText: "Chest:" });
+    expect(empty).toContain("No workouts logged.");
+  });
+});
+
+describe("splitPlanDays", () => {
+  const plan = {
+    summary: "ok",
+    workouts: [
+      { date: "2026-12-06", title: "A", notes: "", exercises: [] },
+      { date: "2026-12-13", title: "B", notes: "", exercises: [] },
+      { date: "2026-12-12", title: "C", notes: "", exercises: [] },
+    ],
+  } as unknown as TrainerPlan;
+
+  it("keeps days inside the planned week and reports days dated outside it", () => {
+    const { kept, skipped } = splitPlanDays(plan, "2026-12-06");
+    expect(kept.map((w) => w.date)).toEqual(["2026-12-06", "2026-12-12"]);
+    expect(skipped).toEqual(["2026-12-13"]);
+  });
+
+  it("reports nothing skipped when every day is in the week", () => {
+    expect(splitPlanDays(plan, "2026-12-06").skipped).toEqual(["2026-12-13"]);
+    const clean = { ...plan, workouts: [plan.workouts[0]!] } as unknown as TrainerPlan;
+    expect(splitPlanDays(clean, "2026-12-06").skipped).toEqual([]);
   });
 });

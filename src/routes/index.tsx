@@ -215,6 +215,12 @@ function WorkoutsPage() {
       setPasted("");
       const extra = res.newExercises.length ? ` Added ${res.newExercises.length} new exercise${res.newExercises.length === 1 ? "" : "s"}.` : "";
       toast.success(`Saved Gemini's review and ${res.workouts} workout${res.workouts === 1 ? "" : "s"}.${extra}`);
+      if (res.skipped.length) {
+        const days = res.skipped.map((d) => d.slice(5)).join(", ");
+        toast.warning(
+          `Skipped ${res.skipped.length} day${res.skipped.length === 1 ? "" : "s"} dated ${days} — outside ${res.plannedFrom}–${res.plannedTo}. Ask Gemini to resend those days.`,
+        );
+      }
     },
     onError: (err) => toast.error(err instanceof Error ? err.message : "Couldn't save Gemini's plan."),
   });

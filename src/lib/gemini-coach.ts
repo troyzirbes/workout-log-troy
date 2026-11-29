@@ -50,6 +50,23 @@ function describeWeek(rows: WeekRow[]) {
     .join("\n\n");
 }
 
+/**
+ * Log-reading conventions repeated in every check-in, so the paste still works
+ * when Troy opens a brand-new Gemini chat with no memory of the rules.
+ */
+export const COACH_READING = `How to read my log: weights are total pounds (both dumbbells combined, or the single dumbbell for one-dumbbell moves), 0 means bodyweight. For "Stair Climber", reps = steps and weight = minutes. Names starting with ✪ are compound moves and ➭ are gym machines; I mostly train with dumbbells at home. The six headers are exactly: ${TRAINER_MUSCLE_GROUPS.join("; ")}. Core and oblique moves go under "Back & Posterior Neck".
+
+What to do: review what got done, what was skipped, how the weights moved and how balanced the week was. Then plan next week using my up/same/down choices and completion for progression. Use my library's exact names whenever possible (copy symbols, capitalization, and spacing identically). Add a new exercise only when it really helps, with a clear standard name. Rest days simply have no workout. Put form cues and rep ranges in each day's notes.`;
+
+/** Output contract repeated in every check-in so a fresh chat still replies in a shape the site can read. */
+export const COACH_JSON_RULES = `Rules for the JSON:
+1. "muscle_group" must be one of the six exact headers listed above.
+2. "primary_muscles" (usually 1-2, more only when a compound move genuinely has more main movers) and "supporting_muscles" (0 or more) must ONLY use the exact body-area names listed above.
+3. Repeat one { "reps": <integer>, "weight": <number> } object inside "sets" for every prescribed set (e.g., 3 objects for 3 sets). Every exercise needs at least one set; reps are whole numbers and weights are plain numbers (no ranges, units, or text inside JSON; put rep ranges and per-hand weights in "notes").
+4. Match exercise names case-insensitively after trimming whitespace so existing library exercises never duplicate.
+5. No trailing commas and no comments inside the JSON.
+6. Only include dates inside the week I asked you to plan.`;
+
 /** Text Troy pastes into his own Gemini: last week's log, his library, and the reply format the site reads back. */
 export async function buildCoachMessage(supabase: Db, reviewedWeek: string, plannedWeek: string) {
   const [{ data: week, error: weekErr }, { data: library, error: libErr }] = await Promise.all([
@@ -69,16 +86,28 @@ export async function buildCoachMessage(supabase: Db, reviewedWeek: string, plan
     (g) => `${g}: ${(library ?? []).filter((e) => e.muscle_group === g).map((e) => e.name).join("; ")}`,
   ).join("\n");
 
+  return coachCheckIn({
+    reviewedWeek,
+    plannedWeek,
+    logText: describeWeek((week ?? []) as unknown as WeekRow[]),
+    libraryText,
+  });
+}
+
+/** The full check-in text, assembled from parts so the repeated rules are testable without a database. */
+export function coachCheckIn(o: { reviewedWeek: string; plannedWeek: string; logText: string; libraryText: string }) {
   return `WEEKLY CHECK-IN — please review last week and plan next week.
 
-Last week (${reviewedWeek} to ${addDays(reviewedWeek, 6)}):
+${COACH_READING}
 
-${describeWeek((week ?? []) as unknown as WeekRow[]) || "No workouts logged."}
+Last week (${o.reviewedWeek} to ${addDays(o.reviewedWeek, 6)}):
+
+${o.logText || "No workouts logged."}
 
 My exercise library by header:
-${libraryText}
+${o.libraryText}
 
-Plan next week from ${plannedWeek} (Sunday) to ${addDays(plannedWeek, 6)} (Saturday). Reply with ONE JSON code block and nothing my site can't read inside it:
+Plan next week from ${o.plannedWeek} (Sunday) to ${addDays(o.plannedWeek, 6)} (Saturday). Reply with ONE JSON code block and nothing my site can't read inside it:
 {
   "summary": "120-200 word review of last week",
   "workouts": [
@@ -86,11 +115,13 @@ Plan next week from ${plannedWeek} (Sunday) to ${addDays(plannedWeek, 6)} (Satur
       "exercises": [
         { "name": "exact library name, or a new standard name",
           "muscle_group": one of ${TRAINER_MUSCLE_GROUPS.map((g) => `"${g}"`).join(", ")},
-          "primary_muscles": [1-2 of the body areas below],
+          "primary_muscles": [usually 1-2, more for compound moves, of the body areas below],
           "supporting_muscles": [body areas below],
           "sets": [ { "reps": 10, "weight": 40 } ] } ] } ]
 }
-Body areas: ${TRAINER_MUSCLE_AREAS.join(", ")}.`;
+Body areas: ${TRAINER_MUSCLE_AREAS.join(", ")}.
+
+${COACH_JSON_RULES}`;
 }
 
 /** Remove line and block comments and trailing commas outside strings, so small JSON slips still parse. */
@@ -139,8 +170,16 @@ export function parseGeminiPlan(text: string): ParsedPlan {
 }
 
 /** Save the review on the reviewed week and next week's workouts; rolls back new rows on failure. */
+/** Split a plan's days into those inside the week being planned and those dated outside it. */
+export function splitPlanDays(plan: TrainerPlan, plannedWeek: string) {
+  return {
+    kept: plan.workouts.filter((w) => isInWeek(w.date, plannedWeek)),
+    skipped: plan.workouts.filter((w) => !isInWeek(w.date, plannedWeek)).map((w) => w.date).sort(),
+  };
+}
+
 export async function saveGeminiPlan(supabase: Db, plan: TrainerPlan, reviewedWeek: string, plannedWeek: string) {
-  const workouts = plan.workouts.filter((w) => isInWeek(w.date, plannedWeek));
+  const { kept: workouts, skipped } = splitPlanDays(plan, plannedWeek);
   if (workouts.length === 0) {
     throw new Error(`None of the plan's days fall in ${plannedWeek} – ${addDays(plannedWeek, 6)}.`);
   }
@@ -202,5 +241,11 @@ export async function saveGeminiPlan(supabase: Db, plan: TrainerPlan, reviewedWe
     if (createdExerciseIds.length) await supabase.from("exercises").delete().in("id", createdExerciseIds);
     throw err;
   }
-  return { workouts: createdWorkoutIds.length, newExercises };
+  return {
+    workouts: createdWorkoutIds.length,
+    newExercises,
+    skipped,
+    plannedFrom: plannedWeek,
+    plannedTo: addDays(plannedWeek, 6),
+  };
 }
