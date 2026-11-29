@@ -2,10 +2,9 @@ import confusedDuck from "@/assets/psyduck.jpg.asset.json";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { CalendarDays, CheckCircle2, ClipboardCopy, ClipboardPaste, Plus, Sparkles, Trash2 } from "lucide-react";
+import { CalendarDays, CheckCircle2, ClipboardPaste, Plus, Share2, Sparkles, Trash2 } from "lucide-react";
 import { buildCoachMessage, parseGeminiPlan, pickWeek, saveGeminiPlan } from "@/lib/gemini-coach";
 import { toast } from "sonner";
-import { formatWeeklySummary, type SummaryWorkout } from "@/lib/weekly-summary";
 import { isWorkoutComplete } from "@/lib/workout-completion";
 
 import { registerSavedMuscles } from "@/lib/exercise-muscles";
@@ -135,42 +134,6 @@ function groupByWeek(list: ListWorkout[]) {
   return [...map.values()].sort((a, b) => b.start.getTime() - a.start.getTime());
 }
 
-async function copyWeekSummary(start: Date, ids: string[]) {
-  if (ids.length === 0) {
-    toast("No workouts logged this week to copy.");
-    return;
-  }
-  try {
-    const { data, error } = await supabase
-      .from("workouts")
-      .select("date, title, workout_exercises(position, exercises(name), exercise_sets(set_number, reps, weight))")
-      .in("id", ids);
-    if (error) throw error;
-    type Row = {
-      date: string;
-      title: string;
-      workout_exercises: {
-        position: number;
-        exercises: { name: string } | null;
-        exercise_sets: { set_number: number; reps: number; weight: number }[];
-      }[];
-    };
-    const workouts: SummaryWorkout[] = ((data ?? []) as unknown as Row[]).map((w) => ({
-      date: w.date,
-      title: w.title,
-      exercises: w.workout_exercises.map((e) => ({
-        name: e.exercises?.name ?? "Exercise",
-        position: e.position,
-        sets: e.exercise_sets ?? [],
-      })),
-    }));
-    await navigator.clipboard.writeText(formatWeeklySummary(start, workouts));
-    toast.success("Weekly summary copied to clipboard!");
-  } catch {
-    toast.error("Couldn't copy the weekly summary. Please try again.");
-  }
-}
-
 function WorkoutsPage() {
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -288,8 +251,8 @@ function WorkoutsPage() {
         </div>
         <div className="flex flex-wrap gap-2">
         {workouts.length > 0 && (
-          <Button disabled={copyForGemini.isPending} onClick={() => copyForGemini.mutate()} className="bg-linear-to-r from-primary to-fuchsia-500">
-            <Sparkles className="size-4" /> Copy week for Gemini
+          <Button disabled={copyForGemini.isPending} onClick={() => copyForGemini.mutate()}>
+            <Share2 className="size-4" /> Share w/Gemini
           </Button>
         )}
         <Dialog open={pasteOpen} onOpenChange={setPasteOpen}>
@@ -389,15 +352,6 @@ function WorkoutsPage() {
                   {names.length === 1 ? "" : "s"}
                 </span>
               </h2>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => copyWeekSummary(week.start, week.workouts.map((w) => w.id))}
-                  >
-                    <ClipboardCopy className="size-4" /> Copy Weekly Summary for Coach
-                  </Button>
-                </div>
               </div>
               {reviews?.get(isoDate(week.start)) && (
                 <WeekReview

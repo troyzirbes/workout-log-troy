@@ -1,6 +1,7 @@
 # Roadmap
 
 ## Done
+- Removed the obsolete weekly-summary sharing path and outdated Gemini instruction document; kept Share w/Gemini and the reply import, verified with the signed-in log and existing-week guard.
 - Repeat the coaching rules in every copied weekly check-in so it works in a brand-new Gemini chat, keep the Gem's instruction file in sync with them, and show a note naming any day dated outside the week being planned.
 - Write a standalone instruction paragraph the user can send Gemini, covering the log's data shape, the six headers, ✪/➭ prefixes, total-pounds and Stair Climber conventions, and the review-plus-next-week output contract.
 - Add per-week next-week templates preserving workout notes, exercise order, sets, reps, weights, and weight directions with completion unchecked; verified five copied workouts and all 63 sets in the signed-in preview before removing the test copies.
