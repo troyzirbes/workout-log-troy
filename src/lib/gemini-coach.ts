@@ -93,6 +93,30 @@ Plan next week from ${plannedWeek} (Sunday) to ${addDays(plannedWeek, 6)} (Satur
 Body areas: ${TRAINER_MUSCLE_AREAS.join(", ")}.`;
 }
 
+/** Remove line and block comments and trailing commas outside strings, so small JSON slips still parse. */
+export function relaxJson(text: string) {
+  let out = "";
+  let inStr = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]!;
+    if (inStr) {
+      out += c;
+      if (c === "\\") out += text[++i] ?? "";
+      else if (c === '"') inStr = false;
+    } else if (c === '"') {
+      inStr = true;
+      out += c;
+    } else if (c === "/" && text[i + 1] === "/") {
+      while (i < text.length && text[i] !== "\n") i++;
+      out += "\n";
+    } else if (c === "/" && text[i + 1] === "*") {
+      const end = text.indexOf("*/", i + 2);
+      i = end < 0 ? text.length : end + 1;
+    } else out += c;
+  }
+  return out.replace(/,(\s*[}\]])/g, "$1");
+}
+
 export type ParsedPlan = { ok: true; plan: TrainerPlan } | { ok: false; error: string };
 
 /** Pull the JSON plan out of Gemini's pasted reply (code fences and chatter allowed). */
@@ -102,7 +126,7 @@ export function parseGeminiPlan(text: string): ParsedPlan {
   if (start < 0 || end <= start) return { ok: false, error: "No plan found. Paste Gemini's whole reply, including the JSON block." };
   let raw: unknown;
   try {
-    raw = JSON.parse(text.slice(start, end + 1));
+    raw = JSON.parse(relaxJson(text.slice(start, end + 1)));
   } catch {
     return { ok: false, error: "The plan's JSON couldn't be read. Ask Gemini to resend it as one JSON code block." };
   }

@@ -31,6 +31,15 @@ describe("parseGeminiPlan", () => {
     const res = parseGeminiPlan("Here you go!\n```json\n" + JSON.stringify(plan) + "\n```\nEnjoy.");
     expect(res.ok && res.plan.workouts[0]?.title).toBe("Chest");
   });
+  it("quietly fixes trailing commas and comments", () => {
+    const sloppy = JSON.stringify(plan).replace('"Chest",', '"Chest", // header\n').replace("}]}]}", "},]},]} /* end */");
+    const res = parseGeminiPlan(sloppy);
+    expect(res.ok && res.plan.workouts[0]?.exercises[0]?.muscle_group).toBe("Chest");
+  });
+  it("keeps // inside text like URLs", () => {
+    const res = parseGeminiPlan(JSON.stringify({ ...plan, summary: "See https://x.y" }));
+    expect(res.ok && res.plan.summary).toBe("See https://x.y");
+  });
   it("rejects a reply without the plan", () => {
     expect(parseGeminiPlan("Great job this week!").ok).toBe(false);
     expect(parseGeminiPlan(JSON.stringify({ summary: "x", workouts: [] })).ok).toBe(false);
