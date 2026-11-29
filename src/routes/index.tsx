@@ -256,18 +256,12 @@ function WorkoutsPage() {
   const { data: spend } = useQuery({ queryKey: ["trainer-spend"], queryFn: () => fetchSpend() });
   const overGuardrail = isOverGuardrail(spend?.spentThisWeek ?? 0);
   const trainer = useMutation({
-    mutationFn: (confirmOverLimit: boolean) => runTrainer({ data: { confirmOverLimit } }),
+    mutationFn: () => runTrainer(),
     onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ["workouts"] });
       qc.invalidateQueries({ queryKey: ["week-reviews"] });
       qc.invalidateQueries({ queryKey: ["exercises"] });
       qc.invalidateQueries({ queryKey: ["trainer-spend"] });
-      if (!res.ok && "needsConfirm" in res) {
-        if (window.confirm(`Gemini has used about ${res.spentThisWeek.toFixed(2)} credits this week, past your ${WEEKLY_CREDIT_GUARDRAIL}-credit guardrail. Run it anyway?`)) {
-          trainer.mutate(true);
-        }
-        return;
-      }
       if (!res.ok) {
         toast.error(res.error);
         return;
@@ -329,7 +323,7 @@ function WorkoutsPage() {
         </div>
         <div className="flex flex-wrap gap-2">
         {workouts.length > 0 && (
-          <Button disabled={trainer.isPending} onClick={() => trainer.mutate(false)} className="bg-linear-to-r from-primary to-fuchsia-500">
+          <Button disabled={trainer.isPending} onClick={() => trainer.mutate()} className="bg-linear-to-r from-primary to-fuchsia-500">
             <Sparkles className={trainer.isPending ? "size-4 animate-spin" : "size-4"} />
             {trainer.isPending ? "Gemini is planning…" : "Review & plan with Gemini"}
           </Button>

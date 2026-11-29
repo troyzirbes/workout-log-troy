@@ -4,7 +4,6 @@ import type { Database } from "@/integrations/supabase/types";
 import {
   addDays,
   estimateCredits,
-  isOverGuardrail,
   weekStartUtc,
   findLibraryExercise,
   isInWeek,
@@ -19,8 +18,7 @@ type Db = SupabaseClient<Database>;
 
 export type TrainerResult =
   | { ok: true; reviewedWeek: string; plannedWeek: string; workouts: number; newExercises: string[] }
-  | { ok: false; error: string }
-  | { ok: false; needsConfirm: true; spentThisWeek: number };
+  | { ok: false; error: string };
 
 export async function weeklyTrainerSpend(supabase: Db) {
   const { data, error } = await supabase.from("trainer_runs").select("est_credits").gte("created_at", weekStartUtc());
@@ -105,10 +103,7 @@ function describeWeek(rows: WeekRow[]) {
     .join("\n\n");
 }
 
-export async function runTrainer(supabase: Db, confirmOverLimit: boolean): Promise<TrainerResult> {
-  const spentThisWeek = await weeklyTrainerSpend(supabase);
-  if (isOverGuardrail(spentThisWeek) && !confirmOverLimit) return { ok: false, needsConfirm: true, spentThisWeek };
-
+export async function runTrainer(supabase: Db): Promise<TrainerResult> {
   const { data: latest, error: latestErr } = await supabase
     .from("workouts")
     .select("date")
