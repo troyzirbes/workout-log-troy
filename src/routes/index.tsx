@@ -2,10 +2,8 @@ import confusedDuck from "@/assets/psyduck.jpg.asset.json";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { CalendarDays, CheckCircle2, ClipboardCopy, Plus, Sparkles, Trash2 } from "lucide-react";
-import { useServerFn } from "@tanstack/react-start";
-import { getTrainerSpend, planWeekWithTrainer } from "@/lib/ai-trainer.functions";
-import { isOverGuardrail, WEEKLY_CREDIT_GUARDRAIL } from "@/lib/ai-trainer";
+import { CalendarDays, CheckCircle2, ClipboardCopy, ClipboardPaste, Plus, Sparkles, Trash2 } from "lucide-react";
+import { buildCoachMessage, parseGeminiPlan, pickWeek, saveGeminiPlan } from "@/lib/gemini-coach";
 import { toast } from "sonner";
 import { formatWeeklySummary, type SummaryWorkout } from "@/lib/weekly-summary";
 import { isWorkoutComplete } from "@/lib/workout-completion";
@@ -178,29 +176,47 @@ function WorkoutsPage() {
   const navigate = useNavigate();
   const { data: workouts = [], isLoading } = useQuery(workoutListQuery);
   const { data: reviews } = useQuery(weekReviewsQuery);
-  const runTrainer = useServerFn(planWeekWithTrainer);
-  const fetchSpend = useServerFn(getTrainerSpend);
-  const { data: spend } = useQuery({ queryKey: ["trainer-spend"], queryFn: () => fetchSpend() });
-  const overGuardrail = isOverGuardrail(spend?.spentThisWeek ?? 0);
-  const trainer = useMutation({
-    mutationFn: () => runTrainer(),
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [pasted, setPasted] = useState("");
+  const copyForGemini = useMutation({
+    mutationFn: async () => {
+      const pick = await pickWeek(supabase);
+      if (pick.status === "none") return "none" as const;
+      if (pick.status === "exists") return "exists" as const;
+      await navigator.clipboard.writeText(await buildCoachMessage(supabase, pick.reviewedWeek, pick.plannedWeek));
+      return "copied" as const;
+    },
     onSuccess: (res) => {
+      if (res === "none") toast.error("Mark at least one workout Done first — the check-in covers the latest week with a Done workout.");
+      else if (res === "exists") setWeekExists(true);
+      else toast.success("Week copied! Paste it into your Gemini chat, then bring its reply back here.");
+    },
+    onError: () => toast.error("Couldn't copy your week. Please try again."),
+  });
+  const importPlan = useMutation({
+    mutationFn: async () => {
+      const parsed = parseGeminiPlan(pasted);
+      if (!parsed.ok) throw new Error(parsed.error);
+      const pick = await pickWeek(supabase);
+      if (pick.status === "none") throw new Error("Mark at least one workout Done first.");
+      if (pick.status === "exists") return null;
+      return saveGeminiPlan(supabase, parsed.plan, pick.reviewedWeek, pick.plannedWeek);
+    },
+    onSuccess: (res) => {
+      if (!res) {
+        setPasteOpen(false);
+        setWeekExists(true);
+        return;
+      }
       qc.invalidateQueries({ queryKey: ["workouts"] });
       qc.invalidateQueries({ queryKey: ["week-reviews"] });
       qc.invalidateQueries({ queryKey: ["exercises"] });
-      qc.invalidateQueries({ queryKey: ["trainer-spend"] });
-      if (!res.ok) {
-        if (res.reason === "week_exists") {
-          setWeekExists(true);
-          return;
-        }
-        toast.error(res.error);
-        return;
-      }
+      setPasteOpen(false);
+      setPasted("");
       const extra = res.newExercises.length ? ` Added ${res.newExercises.length} new exercise${res.newExercises.length === 1 ? "" : "s"}.` : "";
-      toast.success(`Gemini reviewed your week and planned ${res.workouts} workout${res.workouts === 1 ? "" : "s"}.${extra}`);
+      toast.success(`Saved Gemini's review and ${res.workouts} workout${res.workouts === 1 ? "" : "s"}.${extra}`);
     },
-    onError: () => toast.error("Gemini couldn't plan your week. Please try again."),
+    onError: (err) => toast.error(err instanceof Error ? err.message : "Couldn't save Gemini's plan."),
   });
   const [open, setOpen] = useState(false);
   const [weekExists, setWeekExists] = useState(false);
@@ -252,7 +268,7 @@ function WorkoutsPage() {
             <DialogTitle className="text-center">Week already exists?</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">
-            The week after your latest Done workout is already planned, so Gemini didn't change anything.
+            The week after your latest Done workout is already planned, so nothing was copied or saved.
           </p>
           <Button onClick={() => setWeekExists(false)}>Got it</Button>
         </DialogContent>
@@ -266,16 +282,30 @@ function WorkoutsPage() {
         </div>
         <div className="flex flex-wrap gap-2">
         {workouts.length > 0 && (
-          <Button disabled={trainer.isPending} onClick={() => trainer.mutate()} className="bg-linear-to-r from-primary to-fuchsia-500">
-            <Sparkles className={trainer.isPending ? "size-4 animate-spin" : "size-4"} />
-            {trainer.isPending ? "Gemini is planning…" : "Review & plan with Gemini"}
+          <Button disabled={copyForGemini.isPending} onClick={() => copyForGemini.mutate()} className="bg-linear-to-r from-primary to-fuchsia-500">
+            <Sparkles className="size-4" /> Copy week for Gemini
           </Button>
         )}
-        {overGuardrail && (
-          <span className="self-center rounded-full bg-destructive/10 px-3 py-1 text-xs font-medium text-destructive">
-            ⚠️ Gemini used ~{spend!.spentThisWeek.toFixed(2)} credits this week (over {WEEKLY_CREDIT_GUARDRAIL})
-          </span>
-        )}
+        <Dialog open={pasteOpen} onOpenChange={setPasteOpen}>
+          <DialogTrigger asChild>
+            <Button variant="outline">
+              <ClipboardPaste className="size-4" /> Paste Gemini's plan
+            </Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Paste Gemini's plan</DialogTitle>
+            </DialogHeader>
+            <p className="text-sm text-muted-foreground">
+              Paste Gemini's whole reply. Its review goes on last week, and next week's workouts are saved right away.
+            </p>
+            <Label htmlFor="gemini-reply" className="sr-only">Gemini's reply</Label>
+            <Textarea id="gemini-reply" rows={10} value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder='{"summary": "...", "workouts": [...]}' className="font-mono text-xs" />
+            <Button disabled={!pasted.trim() || importPlan.isPending} onClick={() => importPlan.mutate()}>
+              {importPlan.isPending ? "Saving…" : "Save plan"}
+            </Button>
+          </DialogContent>
+        </Dialog>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
             <Button>
