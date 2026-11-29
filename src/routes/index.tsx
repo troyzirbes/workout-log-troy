@@ -2,14 +2,13 @@ import confusedDuck from "@/assets/psyduck.jpg.asset.json";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { CalendarDays, CalendarPlus, CheckCircle2, ClipboardCopy, Plus, Sparkles, Trash2 } from "lucide-react";
+import { CalendarDays, CheckCircle2, ClipboardCopy, Plus, Sparkles, Trash2 } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { getTrainerSpend, planWeekWithTrainer } from "@/lib/ai-trainer.functions";
 import { isOverGuardrail, WEEKLY_CREDIT_GUARDRAIL } from "@/lib/ai-trainer";
 import { toast } from "sonner";
 import { formatWeeklySummary, type SummaryWorkout } from "@/lib/weekly-summary";
 import { isWorkoutComplete } from "@/lib/workout-completion";
-import { nextWeekDate } from "@/lib/workout-template";
 
 import { registerSavedMuscles } from "@/lib/exercise-muscles";
 import { AppShell } from "@/components/AppShell";
@@ -174,79 +173,6 @@ async function copyWeekSummary(start: Date, ids: string[]) {
   }
 }
 
-type TemplateWorkout = {
-  date: string;
-  title: string;
-  notes: string | null;
-  workout_exercises: {
-    exercise_id: string;
-    position: number;
-    weight_direction: "up" | "same" | "down";
-    exercise_sets: { set_number: number; reps: number; weight: number }[];
-  }[];
-};
-
-async function copyWeekToNextWeek(ids: string[]) {
-  if (ids.length === 0) throw new Error("No workouts to copy");
-  const { data, error } = await supabase
-    .from("workouts")
-    .select("date, title, notes, workout_exercises(exercise_id, position, weight_direction, exercise_sets(set_number, reps, weight))")
-    .in("id", ids)
-    .order("date", { ascending: true });
-  if (error) throw error;
-
-  const createdWorkoutIds: string[] = [];
-  try {
-    for (const source of (data ?? []) as unknown as TemplateWorkout[]) {
-      const { data: savedWorkout, error: workoutError } = await supabase
-        .from("workouts")
-        .insert({
-          date: nextWeekDate(source.date),
-          title: source.title,
-          notes: source.notes,
-        })
-        .select("id")
-        .single();
-      if (workoutError) throw workoutError;
-      createdWorkoutIds.push(savedWorkout.id);
-
-      const sourceEntries = [...source.workout_exercises].sort((a, b) => a.position - b.position);
-      for (const entry of sourceEntries) {
-        const { data: savedEntry, error: entryError } = await supabase
-          .from("workout_exercises")
-          .insert({
-            workout_id: savedWorkout.id,
-            exercise_id: entry.exercise_id,
-            position: entry.position,
-            weight_direction: entry.weight_direction,
-            success: false,
-            completed: false,
-          })
-          .select("id")
-          .single();
-        if (entryError) throw entryError;
-        if (entry.exercise_sets.length > 0) {
-          const { error: setsError } = await supabase.from("exercise_sets").insert(
-            entry.exercise_sets.map((set) => ({
-              workout_exercise_id: savedEntry.id,
-              set_number: set.set_number,
-              reps: set.reps,
-              weight: set.weight,
-            })),
-          );
-          if (setsError) throw setsError;
-        }
-      }
-    }
-    return createdWorkoutIds.length;
-  } catch (error) {
-    if (createdWorkoutIds.length > 0) {
-      await supabase.from("workouts").delete().in("id", createdWorkoutIds);
-    }
-    throw error;
-  }
-}
-
 function WorkoutsPage() {
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -309,14 +235,6 @@ function WorkoutsPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["workouts"] }),
   });
 
-  const templateNextWeek = useMutation({
-    mutationFn: copyWeekToNextWeek,
-    onSuccess: (count) => {
-      qc.invalidateQueries({ queryKey: ["workouts"] });
-      toast.success(`${count} workout${count === 1 ? "" : "s"} copied to next week.`);
-    },
-    onError: () => toast.error("Couldn't copy the full week. Please try again."),
-  });
 
   return (
     <AppShell>
@@ -357,19 +275,6 @@ function WorkoutsPage() {
           <span className="self-center rounded-full bg-destructive/10 px-3 py-1 text-xs font-medium text-destructive">
             ⚠️ Gemini used ~{spend!.spentThisWeek.toFixed(2)} credits this week (over {WEEKLY_CREDIT_GUARDRAIL})
           </span>
-        )}
-        {workouts.length > 0 && (
-          <Button
-            variant="outline"
-            disabled={templateNextWeek.isPending}
-            onClick={() => {
-              const latest = groupByWeek(workouts)[0];
-              if (latest) templateNextWeek.mutate(latest.workouts.map((w) => w.id));
-            }}
-          >
-            <CalendarPlus className="size-4" />
-            {templateNextWeek.isPending ? "Copying…" : "Template next week"}
-          </Button>
         )}
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
