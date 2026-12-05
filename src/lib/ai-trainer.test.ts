@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { findLibraryExercise, isInWeek, isNewTrainerExercise, sundayOf, type TrainerPlan } from "./ai-trainer";
-import { coachCheckIn, parseGeminiPlan, splitPlanDays } from "./gemini-coach";
-import { pickTrainerWeek } from "./ai-trainer";
+import { findLibraryExercise, isInWeek, isNewTrainerExercise, pickTrainerWeek, sundayOf, trainerPlanSchema, type TrainerPlan } from "./ai-trainer";
+import { coachCheckIn, getExactErrorMessage, parseGeminiPlan, splitPlanDays } from "./gemini-coach";
 
 describe("AI trainer planning rules", () => {
   it("weeks run Sunday to Saturday", () => {
@@ -14,6 +13,7 @@ describe("AI trainer planning rules", () => {
   it("reuses library exercises instead of duplicating them", () => {
     const lib = [{ name: "✪ Flyes to Bench Press" }, { name: "Hammer Curls" }];
     expect(findLibraryExercise(lib, "flyes to bench press")?.name).toBe("✪ Flyes to Bench Press");
+    expect(findLibraryExercise(lib, "  hammer curls  ")?.name).toBe("Hammer Curls");
     expect(findLibraryExercise(lib, "Zottman Curls")).toBeUndefined();
   });
 
@@ -27,14 +27,39 @@ describe("AI trainer planning rules", () => {
 
 describe("parseGeminiPlan", () => {
   const plan = { summary: "Good week.", workouts: [{ date: "2026-12-06", title: "Chest", notes: "", exercises: [{ name: "Flat Dumbbell Bench Press", muscle_group: "Chest", primary_muscles: ["Chest"], supporting_muscles: ["Triceps"], sets: [{ reps: 10, weight: 40 }] }] }] };
-  it("reads a pasted reply with chatter and code fences around the JSON", () => {
-    const res = parseGeminiPlan("Here you go!\n```json\n" + JSON.stringify(plan) + "\n```\nEnjoy.");
+  it.each(["```json", "```markdown", "```"])("strips %s fences and extracts the JSON object", (fence) => {
+    const res = parseGeminiPlan(`Here you go!\n${fence}\n${JSON.stringify(plan)}\n\`\`\`\nEnjoy.`);
     expect(res.ok && res.plan.workouts[0]?.title).toBe("Chest");
+  });
+  it("returns the exact JSON.parse error message", () => {
+    const text = '{"summary": }';
+    let expected = "";
+    try {
+      JSON.parse(text);
+    } catch (error) {
+      expected = getExactErrorMessage(error);
+    }
+    const res = parseGeminiPlan(`\`\`\`json\n${text}\n\`\`\``);
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.error).toBe(expected);
+  });
+  it("returns the exact schema validation error message", () => {
+    const invalid = { summary: "x", workouts: [] };
+    const validation = trainerPlanSchema.safeParse(invalid);
+    const res = parseGeminiPlan(JSON.stringify(invalid));
+    expect(validation.success).toBe(false);
+    expect(res.ok).toBe(false);
+    if (!res.ok && !validation.success) expect(res.error).toBe(validation.error.message);
   });
   it("quietly fixes trailing commas and comments", () => {
     const sloppy = JSON.stringify(plan).replace('"Chest",', '"Chest", // header\n').replace("}]}]}", "},]},]} /* end */");
     const res = parseGeminiPlan(sloppy);
     expect(res.ok && res.plan.workouts[0]?.exercises[0]?.muscle_group).toBe("Chest");
+  });
+  it("accepts the complete coach schema", () => {
+    const res = parseGeminiPlan(JSON.stringify(plan));
+    expect(res.ok).toBe(true);
+    if (res.ok) expect(res.plan).toEqual(plan);
   });
   it("keeps // inside text like URLs", () => {
     const res = parseGeminiPlan(JSON.stringify({ ...plan, summary: "See https://x.y" }));
@@ -43,6 +68,13 @@ describe("parseGeminiPlan", () => {
   it("rejects a reply without the plan", () => {
     expect(parseGeminiPlan("Great job this week!").ok).toBe(false);
     expect(parseGeminiPlan(JSON.stringify({ summary: "x", workouts: [] })).ok).toBe(false);
+  });
+});
+
+describe("getExactErrorMessage", () => {
+  it("preserves Error and Supabase-style error messages", () => {
+    expect(getExactErrorMessage(new Error("Validation failed exactly"))).toBe("Validation failed exactly");
+    expect(getExactErrorMessage({ message: "duplicate key value violates unique constraint" })).toBe("duplicate key value violates unique constraint");
   });
 });
 

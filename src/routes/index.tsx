@@ -3,7 +3,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { CalendarDays, CheckCircle2, ClipboardPaste, Plus, Share2, Sparkles, Trash2 } from "lucide-react";
-import { buildCoachMessage, parseGeminiPlan, pickWeek, saveGeminiPlan } from "@/lib/gemini-coach";
+import { buildCoachMessage, getExactErrorMessage, parseGeminiPlan, pickWeek, saveGeminiPlan } from "@/lib/gemini-coach";
 import { toast } from "sonner";
 import { isWorkoutComplete } from "@/lib/workout-completion";
 
@@ -141,6 +141,7 @@ function WorkoutsPage() {
   const { data: reviews } = useQuery(weekReviewsQuery);
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasted, setPasted] = useState("");
+  const [importError, setImportError] = useState("");
   const copyForGemini = useMutation({
     mutationFn: async () => {
       const pick = await pickWeek(supabase);
@@ -157,6 +158,7 @@ function WorkoutsPage() {
     onError: () => toast.error("Couldn't copy your week. Please try again."),
   });
   const importPlan = useMutation({
+    onMutate: () => setImportError(""),
     mutationFn: async () => {
       const parsed = parseGeminiPlan(pasted);
       if (!parsed.ok) throw new Error(parsed.error);
@@ -185,7 +187,11 @@ function WorkoutsPage() {
         );
       }
     },
-    onError: (err) => toast.error(err instanceof Error ? err.message : "Couldn't save Gemini's plan."),
+    onError: (error) => {
+      const message = getExactErrorMessage(error);
+      setImportError(message);
+      toast.error(message);
+    },
   });
   const [open, setOpen] = useState(false);
   const [weekExists, setWeekExists] = useState(false);
@@ -255,7 +261,13 @@ function WorkoutsPage() {
             <Share2 className="size-4" /> Share w/Gemini
           </Button>
         )}
-        <Dialog open={pasteOpen} onOpenChange={setPasteOpen}>
+        <Dialog
+          open={pasteOpen}
+          onOpenChange={(open) => {
+            setPasteOpen(open);
+            if (!open) setImportError("");
+          }}
+        >
           <DialogTrigger asChild>
             <Button variant="outline">
               <ClipboardPaste className="size-4" /> Paste Gemini's plan
@@ -269,7 +281,26 @@ function WorkoutsPage() {
               Paste Gemini's whole reply. Its review goes on last week, and next week's workouts are saved right away.
             </p>
             <Label htmlFor="gemini-reply" className="sr-only">Gemini's reply</Label>
-            <Textarea id="gemini-reply" rows={10} value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder='{"summary": "...", "workouts": [...]}' className="font-mono text-xs" />
+            <Textarea
+              id="gemini-reply"
+              rows={10}
+              value={pasted}
+              onChange={(e) => {
+                setPasted(e.target.value);
+                setImportError("");
+              }}
+              placeholder='{"summary": "...", "workouts": [...]}'
+              className="font-mono text-xs"
+            />
+            {importError && (
+              <pre
+                id="gemini-import-error"
+                role="alert"
+                className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-md border border-destructive/30 bg-destructive/10 p-3 font-sans text-sm text-destructive"
+              >
+                {importError}
+              </pre>
+            )}
             <Button disabled={!pasted.trim() || importPlan.isPending} onClick={() => importPlan.mutate()}>
               {importPlan.isPending ? "Saving…" : "Save plan"}
             </Button>

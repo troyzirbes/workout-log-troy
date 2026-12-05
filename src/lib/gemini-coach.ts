@@ -150,22 +150,35 @@ export function relaxJson(text: string) {
 
 export type ParsedPlan = { ok: true; plan: TrainerPlan } | { ok: false; error: string };
 
+/** Preserve the original message from Error instances and Error-like Supabase responses. */
+export function getExactErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (typeof error === "object" && error !== null && "message" in error) {
+    const message = (error as { message?: unknown }).message;
+    if (typeof message === "string") return message;
+  }
+  return String(error);
+}
+
+/** Remove bare, json-labelled, and markdown-labelled backtick fences before locating the JSON object. */
+export function stripMarkdownCodeFences(text: string) {
+  return text.replace(/```(?:json|markdown)?/gi, "");
+}
+
 /** Pull the JSON plan out of Gemini's pasted reply (code fences and chatter allowed). */
 export function parseGeminiPlan(text: string): ParsedPlan {
-  const start = text.indexOf("{");
-  const end = text.lastIndexOf("}");
+  const withoutFences = stripMarkdownCodeFences(text);
+  const start = withoutFences.indexOf("{");
+  const end = withoutFences.lastIndexOf("}");
   if (start < 0 || end <= start) return { ok: false, error: "No plan found. Paste Gemini's whole reply, including the JSON block." };
   let raw: unknown;
   try {
-    raw = JSON.parse(relaxJson(text.slice(start, end + 1)));
-  } catch {
-    return { ok: false, error: "The plan's JSON couldn't be read. Ask Gemini to resend it as one JSON code block." };
+    raw = JSON.parse(relaxJson(withoutFences.slice(start, end + 1)));
+  } catch (error) {
+    return { ok: false, error: getExactErrorMessage(error) };
   }
   const parsed = trainerPlanSchema.safeParse(raw);
-  if (!parsed.success) {
-    const issue = parsed.error.issues[0];
-    return { ok: false, error: `The plan is missing something${issue ? ` (${issue.path.join(".")}: ${issue.message})` : ""}. Ask Gemini to fix it and resend.` };
-  }
+  if (!parsed.success) return { ok: false, error: parsed.error.message };
   return { ok: true, plan: parsed.data };
 }
 
