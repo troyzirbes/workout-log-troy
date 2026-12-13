@@ -14,6 +14,18 @@ describe("dumbbell side bend", () => {
   });
 });
 
+describe("EZ-curl bar bench press", () => {
+  it.each([
+    ["Incline", "Upper chest"],
+    ["Flat", "Chest (middle fibers)"],
+    ["Decline", "Lower chest"],
+  ])("identifies the %s chest emphasis", (position, primary) => {
+    const muscles = getExerciseMuscles(`  ${position.toUpperCase()} EZ-CURL BAR BENCH PRESS  `);
+    expect(muscles?.primary).toEqual([primary]);
+    expect(muscles?.supporting).toEqual(expect.arrayContaining(["Front shoulders", "Triceps"]));
+  });
+});
+
 describe("trainer-added exercises", () => {
   it("use the muscle areas Gemini saved", () => {
     registerSavedMuscles([{ name: "✪ Zottman Curl", primary_muscles: ["Biceps"], supporting_muscles: ["Forearms"] }]);
