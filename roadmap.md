@@ -1,9 +1,7 @@
 # Roadmap
 
-## Open
-- Publish the verified EZ-curl bar bench-press muscle labels and form cues.
-
 ## Done
+- Requested publishing of the verified EZ-curl bar additions; deployment completion is not yet confirmed.
 - Add incline, flat, and decline EZ-Curl Bar Bench Press under Chest without changing workout history; verified all three in the signed-in library and muscle-target tests.
 - Clean Gemini reply fences before extracting the JSON object, preserve exact parse/validation/backend error messages in the import dialog, and verify schema acceptance and trimmed case-insensitive exercise matching.
 - Removed the obsolete weekly-summary sharing path and outdated Gemini instruction document; kept Share w/Gemini and the reply import, verified with the signed-in log and existing-week guard.
