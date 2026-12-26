@@ -1,6 +1,7 @@
 # Roadmap
 
 ## Done
+- Share two consecutive Sunday–Saturday weeks with Gemini for week-over-week progress, using the latest Done-anchored week for the next plan; verified live clipboard contents, date filters, and tests.
 - Requested publishing of the verified exercise notes update; deployment completion is not yet confirmed.
 - Add per-exercise NOTES with automatic saving and clearing; verified reload persistence, rapid edits, failure recovery, desktop/phone display, and inclusion in Share w/Gemini.
 - Requested publishing of the verified EZ-curl bar additions; deployment completion is not yet confirmed.

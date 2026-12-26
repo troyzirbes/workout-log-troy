@@ -57,7 +57,7 @@ export function describeWeek(rows: WeekRow[]) {
  */
 export const COACH_READING = `How to read my log: weights are total pounds (both dumbbells combined, or the single dumbbell for one-dumbbell moves), 0 means bodyweight. For "Stair Climber", reps = steps and weight = minutes. Names starting with ✪ are compound moves and ➭ are gym machines; I mostly train with dumbbells at home. The six headers are exactly: ${TRAINER_MUSCLE_GROUPS.join("; ")}. Core and oblique moves go under "Back & Posterior Neck".
 
-What to do: review what got done, what was skipped, how the weights moved and how balanced the week was. Then plan next week using my up/same/down choices and completion for progression. Use my library's exact names whenever possible (copy symbols, capitalization, and spacing identically). Add a new exercise only when it really helps, with a clear standard name. Rest days simply have no workout. Put form cues and rep ranges in each day's notes.`;
+What to do: compare the two weeks to calculate week-over-week progress in weights, reps, sets, completion and muscle balance, considering my personal experience notes. Review what got done and what was skipped in the most recent week. Use the most recent week as the basis for next week's exercises, using my up/same/down choices and completion for progression. If either week has no logged workouts, say so rather than inventing a comparison. Use my library's exact names whenever possible (copy symbols, capitalization, and spacing identically). Add a new exercise only when it really helps, with a clear standard name. Rest days simply have no workout. Put form cues and rep ranges in each day's notes.`;
 
 /** Output contract repeated in every check-in so a fresh chat still replies in a shape the site can read. */
 export const COACH_JSON_RULES = `Rules for the JSON:
@@ -68,7 +68,7 @@ export const COACH_JSON_RULES = `Rules for the JSON:
 5. No trailing commas and no comments inside the JSON.
 6. Only include dates inside the week I asked you to plan.`;
 
-/** Text Troy pastes into his own Gemini: last week's log, his library, and the reply format the site reads back. */
+/** Share two consecutive weeks ending with the latest Done-anchored week. */
 export async function buildCoachMessage(supabase: Db, reviewedWeek: string, plannedWeek: string) {
   const [{ data: week, error: weekErr }, { data: library, error: libErr }] = await Promise.all([
     supabase
@@ -76,7 +76,7 @@ export async function buildCoachMessage(supabase: Db, reviewedWeek: string, plan
       .select(
         "date, title, notes, workout_exercises(position, completed, weight_direction, notes, exercises(name), exercise_sets(set_number, reps, weight))",
       )
-      .gte("date", reviewedWeek)
+      .gte("date", addDays(reviewedWeek, -7))
       .lte("date", addDays(reviewedWeek, 6))
       .order("date"),
     supabase.from("exercises").select("name, muscle_group"),
@@ -90,18 +90,23 @@ export async function buildCoachMessage(supabase: Db, reviewedWeek: string, plan
   return coachCheckIn({
     reviewedWeek,
     plannedWeek,
-    logText: describeWeek((week ?? []) as unknown as WeekRow[]),
+    logText: describeWeek(((week ?? []) as unknown as WeekRow[]).filter((w) => isInWeek(w.date, reviewedWeek))),
+    previousLogText: describeWeek(((week ?? []) as unknown as WeekRow[]).filter((w) => isInWeek(w.date, addDays(reviewedWeek, -7)))),
     libraryText,
   });
 }
 
 /** The full check-in text, assembled from parts so the repeated rules are testable without a database. */
-export function coachCheckIn(o: { reviewedWeek: string; plannedWeek: string; logText: string; libraryText: string }) {
-  return `WEEKLY CHECK-IN — please review last week and plan next week.
+export function coachCheckIn(o: { reviewedWeek: string; plannedWeek: string; logText: string; previousLogText?: string; libraryText: string }) {
+  return `WEEKLY CHECK-IN — compare the last two weeks and plan next week from the most recent week.
 
 ${COACH_READING}
 
-Last week (${o.reviewedWeek} to ${addDays(o.reviewedWeek, 6)}):
+Previous week — comparison baseline (${addDays(o.reviewedWeek, -7)} to ${addDays(o.reviewedWeek, -1)}):
+
+${o.previousLogText || "No workouts logged."}
+
+Most recent week — basis for next week's plan (${o.reviewedWeek} to ${addDays(o.reviewedWeek, 6)}):
 
 ${o.logText || "No workouts logged."}
 
@@ -110,7 +115,7 @@ ${o.libraryText}
 
 Plan next week from ${o.plannedWeek} (Sunday) to ${addDays(o.plannedWeek, 6)} (Saturday). Reply with ONE JSON code block and nothing my site can't read inside it:
 {
-  "summary": "120-200 word review of last week",
+  "summary": "120-200 word review of the most recent week, including week-over-week progress",
   "workouts": [
     { "date": "YYYY-MM-DD", "title": "Chest A (Heavy Press)", "notes": "form cues and rep ranges",
       "exercises": [

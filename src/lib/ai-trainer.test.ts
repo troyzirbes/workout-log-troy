@@ -98,6 +98,25 @@ describe("pickTrainerWeek", () => {
 });
 
 describe("coachCheckIn", () => {
+  it("shares two consecutive weeks and plans only the week after the most recent one", () => {
+    const shared = coachCheckIn({ reviewedWeek: "2026-12-20", plannedWeek: "2026-12-27",
+      previousLogText: "Earlier week: 10x180 | Personal experience notes: tired",
+      logText: "Latest week: 12x200 | Personal experience notes: stronger", libraryText: "Chest:" });
+    expect(shared).toContain("comparison baseline (2026-12-13 to 2026-12-19)");
+    expect(shared).toContain("basis for next week's plan (2026-12-20 to 2026-12-26)");
+    expect(shared).toContain("Earlier week: 10x180 | Personal experience notes: tired");
+    expect(shared).toContain("Latest week: 12x200 | Personal experience notes: stronger");
+    expect(shared).toContain("calculate week-over-week progress");
+    expect(shared).toContain("Use the most recent week as the basis for next week's exercises");
+    expect(shared).toContain("Plan next week from 2026-12-27 (Sunday) to 2027-01-02 (Saturday)");
+  });
+  it("identifies an empty comparison week without inventing progress", () => {
+    const shared = coachCheckIn({ reviewedWeek: "2026-01-04", plannedWeek: "2026-01-11",
+      previousLogText: "", logText: "Latest workout", libraryText: "Chest:" });
+    expect(shared).toContain("comparison baseline (2025-12-28 to 2026-01-03):\n\nNo workouts logged.");
+    expect(shared).toContain("say so rather than inventing a comparison");
+    expect(shared).toContain("Latest workout");
+  });
   it("includes personal notes beside the exercise in the shared week", () => {
     const logText = describeWeek([{ date: "2026-11-29", title: "Chest", notes: "Plan instructions", workout_exercises: [
       { position: 0, completed: true, weight_direction: "same", notes: "Left shoulder felt tight.\nReduced weight.", exercises: { name: "Flat Dumbbell Bench Press" }, exercise_sets: [{ set_number: 1, reps: 10, weight: 40 }] },
