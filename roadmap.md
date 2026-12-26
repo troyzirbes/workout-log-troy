@@ -1,6 +1,10 @@
 # Roadmap
 
+## Open
+- Publish the exercise notes update after checks pass.
+
 ## Done
+- Add per-exercise NOTES with automatic saving and clearing; verified reload persistence, rapid edits, failure recovery, desktop/phone display, and inclusion in Share w/Gemini.
 - Requested publishing of the verified EZ-curl bar additions; deployment completion is not yet confirmed.
 - Add incline, flat, and decline EZ-Curl Bar Bench Press under Chest without changing workout history; verified all three in the signed-in library and muscle-target tests.
 - Clean Gemini reply fences before extracting the JSON object, preserve exact parse/validation/backend error messages in the import dialog, and verify schema acceptance and trimmed case-insensitive exercise matching.

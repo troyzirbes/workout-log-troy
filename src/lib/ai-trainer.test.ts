@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { findLibraryExercise, isInWeek, isNewTrainerExercise, pickTrainerWeek, sundayOf, trainerPlanSchema, type TrainerPlan } from "./ai-trainer";
-import { coachCheckIn, getExactErrorMessage, parseGeminiPlan, splitPlanDays } from "./gemini-coach";
+import { coachCheckIn, describeWeek, getExactErrorMessage, parseGeminiPlan, splitPlanDays } from "./gemini-coach";
 
 describe("AI trainer planning rules", () => {
   it("weeks run Sunday to Saturday", () => {
@@ -98,6 +98,16 @@ describe("pickTrainerWeek", () => {
 });
 
 describe("coachCheckIn", () => {
+  it("includes personal notes beside the exercise in the shared week", () => {
+    const logText = describeWeek([{ date: "2026-11-29", title: "Chest", notes: "Plan instructions", workout_exercises: [
+      { position: 0, completed: true, weight_direction: "same", notes: "Left shoulder felt tight.\nReduced weight.", exercises: { name: "Flat Dumbbell Bench Press" }, exercise_sets: [{ set_number: 1, reps: 10, weight: 40 }] },
+      { position: 1, completed: false, weight_direction: "same", notes: null, exercises: { name: "Flyes" }, exercise_sets: [] },
+    ] }]);
+    const shared = coachCheckIn({ reviewedWeek: "2026-11-29", plannedWeek: "2026-12-06", logText, libraryText: "Chest:" });
+    expect(shared).toContain("Notes: Plan instructions");
+    expect(shared).toContain("next-time weight: same\n    Personal experience notes: Left shoulder felt tight.\nReduced weight.");
+    expect(shared.match(/Personal experience notes:/g)).toHaveLength(1);
+  });
   const text = coachCheckIn({
     reviewedWeek: "2026-11-29",
     plannedWeek: "2026-12-06",

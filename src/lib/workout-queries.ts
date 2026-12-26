@@ -71,6 +71,7 @@ export type WorkoutExercise = {
   position: number;
   success: boolean;
   completed: boolean;
+  notes?: string | null;
   weight_direction: WeightDirection;
   exercises: Exercise;
   exercise_sets: ExerciseSet[];

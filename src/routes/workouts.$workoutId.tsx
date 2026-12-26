@@ -27,6 +27,7 @@ import { AppShell } from "@/components/AppShell";
 import { AnatomyMap } from "@/components/AnatomyMap";
 import { SortableExercise } from "@/components/SortableExercise";
 import { ExerciseFeelingCues } from "@/components/ExerciseFeelingCues";
+import { WorkoutExerciseNotes } from "@/components/WorkoutExerciseNotes";
 import { nextExercisePosition, reorderExercises } from "@/lib/exercise-order";
 import { getExerciseMuscles, musclesWorked } from "@/lib/exercise-muscles";
 import { supabase } from "@/integrations/supabase/client";
@@ -646,6 +647,8 @@ function WorkoutDetail() {
                 </div>
 
                 <div className="mt-3 space-y-2">
+                  <WorkoutExerciseNotes id={entry.id} workoutId={workoutId}
+                    name={entry.exercises.name} initialNotes={entry.notes ?? null} />
                   {entry.exercise_sets.length > 0 && (
                     <div className="grid grid-cols-[2rem_1fr_1fr_2.25rem] items-center gap-2 text-xs uppercase tracking-wide text-muted-foreground">
                       <span>Set</span>

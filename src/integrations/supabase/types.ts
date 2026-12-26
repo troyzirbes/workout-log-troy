@@ -23,6 +23,7 @@ export type Database = {
           weight: number
           workout_exercise_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -61,6 +62,7 @@ export type Database = {
           primary_muscles: string[] | null
           supporting_muscles: string[] | null
         }
+        ComputedFields: never
         Insert: {
           ai_added_at?: string | null
           created_at?: string
@@ -93,6 +95,7 @@ export type Database = {
           input_tokens: number
           output_tokens: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           est_credits?: number
@@ -116,6 +119,7 @@ export type Database = {
           summary: string
           week_start: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -136,16 +140,19 @@ export type Database = {
           created_at: string
           exercise_id: string
           id: string
+          notes: string | null
           position: number
           success: boolean
           weight_direction: string
           workout_id: string
         }
+        ComputedFields: never
         Insert: {
           completed?: boolean
           created_at?: string
           exercise_id: string
           id?: string
+          notes?: string | null
           position?: number
           success?: boolean
           weight_direction?: string
@@ -156,6 +163,7 @@ export type Database = {
           created_at?: string
           exercise_id?: string
           id?: string
+          notes?: string | null
           position?: number
           success?: boolean
           weight_direction?: string
@@ -187,6 +195,7 @@ export type Database = {
           success: boolean
           title: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           date?: string
@@ -210,7 +219,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      is_owner: { Args: never; Returns: boolean }
+      is_owner: { Args: Record<PropertyKey, never>; Returns: boolean }
     }
     Enums: {
       [_ in never]: never

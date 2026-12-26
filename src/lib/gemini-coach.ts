@@ -22,6 +22,7 @@ type WeekRow = {
     position: number;
     completed: boolean;
     weight_direction: string;
+    notes: string | null;
     exercises: { name: string } | null;
     exercise_sets: { set_number: number; reps: number; weight: number }[];
   }[];
@@ -33,7 +34,7 @@ export async function pickWeek(supabase: Db): Promise<TrainerWeekPick> {
   return pickTrainerWeek((data ?? []).map((w) => ({ date: w.date, exercises: w.workout_exercises ?? [] })));
 }
 
-function describeWeek(rows: WeekRow[]) {
+export function describeWeek(rows: WeekRow[]) {
   return rows
     .map((w) => {
       const lines = [...w.workout_exercises]
@@ -43,7 +44,7 @@ function describeWeek(rows: WeekRow[]) {
             .sort((a, b) => a.set_number - b.set_number)
             .map((s) => `${s.reps}x${s.weight}`)
             .join(", ");
-          return `  - ${e.exercises?.name ?? "Exercise"}: ${sets || "no sets"} | completed: ${e.completed ? "yes" : "no"} | next-time weight: ${e.weight_direction}`;
+          return `  - ${e.exercises?.name ?? "Exercise"}: ${sets || "no sets"} | completed: ${e.completed ? "yes" : "no"} | next-time weight: ${e.weight_direction}${e.notes ? `\n    Personal experience notes: ${e.notes}` : ""}`;
         });
       return `${w.date} — ${w.title}${w.notes ? `\n  Notes: ${w.notes}` : ""}\n${lines.join("\n")}`;
     })
@@ -73,7 +74,7 @@ export async function buildCoachMessage(supabase: Db, reviewedWeek: string, plan
     supabase
       .from("workouts")
       .select(
-        "date, title, notes, workout_exercises(position, completed, weight_direction, exercises(name), exercise_sets(set_number, reps, weight))",
+        "date, title, notes, workout_exercises(position, completed, weight_direction, notes, exercises(name), exercise_sets(set_number, reps, weight))",
       )
       .gte("date", reviewedWeek)
       .lte("date", addDays(reviewedWeek, 6))
