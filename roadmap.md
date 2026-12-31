@@ -1,6 +1,7 @@
 # Roadmap
 
 ## Done
+- Serialize the Gemini JSON example with escaped summary line breaks, restore surrounding chat/scorecard permission, and align equipment-neutral totals and exercise-bullet workout notes.
 - Align Gemini progression with logged sets, reps, completion and per-exercise NOTES only; omit direction flags, preserve combined-total weights and library symbols, and request concise newline-bullet summaries.
 - Share two consecutive Sunday–Saturday weeks with Gemini for week-over-week progress, using the latest Done-anchored week for the next plan; verified live clipboard contents, date filters, and tests.
 - Requested publishing of the verified exercise notes update; deployment completion is not yet confirmed.

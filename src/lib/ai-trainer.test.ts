@@ -191,15 +191,27 @@ describe("coachCheckIn", () => {
 
   it("provides a valid JSON example with scannable newline bullets", () => {
     const example = text.slice(text.indexOf('{\n  "summary"'), text.indexOf("\nBody areas:"));
+    const raw = JSON.parse(example);
+    expect(raw.summary).toBe("- Overview: concise week-over-week review\n\nHighlights:\n- Key logged progress and NOTES\n\nNext Week Focus:\n- Priorities based on the most recent week's performance and NOTES");
+    expect(raw.workouts[0].notes).toBe("- Flat Dumbbell Bench Press: form cues and rep ranges");
     const parsed = parseGeminiPlan(example.replace("YYYY-MM-DD", "2026-12-06"));
     expect(parsed.ok).toBe(true);
     if (parsed.ok) {
       expect(parsed.plan.summary.split("\n")).toEqual([
-        "- Overview: concise week-over-week review", "Highlights", "- Key logged progress and NOTES", "Next Week Focus", "- Priorities based on the most recent week's performance and NOTES",
+        "- Overview: concise week-over-week review", "", "Highlights:", "- Key logged progress and NOTES", "", "Next Week Focus:", "- Priorities based on the most recent week's performance and NOTES",
       ]);
     }
     expect(text).not.toContain('"summary": "120-200');
     expect(text).toContain("encode line breaks as \\n");
+  });
+
+  it("allows chat and a six-group scorecard around the single JSON plan", () => {
+    expect(text).toContain("Conversational text and a six-group Markdown trend scorecard are welcome before or after the JSON block, outside it");
+    const example = text.slice(text.indexOf('{\n  "summary"'), text.indexOf("\nBody areas:")).replace("YYYY-MM-DD", "2026-12-06");
+    const reply = `Your two-week trend scorecard:\n| Group | Trend |\n| Chest | Improving |\n\n\`\`\`json\n${example}\n\`\`\`\nLet's discuss any setup concerns.`;
+    const parsed = parseGeminiPlan(reply);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) expect(parsed.plan.workouts[0]?.exercises[0]?.sets[0]?.weight).toBe(40);
   });
 
   it("says so when nothing was logged", () => {
