@@ -134,8 +134,26 @@ describe("coachCheckIn", () => {
     libraryText: "Chest: Flat Dumbbell Bench Press",
   });
 
+  it("shares weights as exact combined totals with no per-hand split", () => {
+    const log = describeWeek([
+      { date: "2026-11-29", title: "Chest A", notes: null, workout_exercises: [
+        { position: 0, completed: true, weight_direction: "up", notes: "Felt strong", exercises: { name: "Flat Dumbbell Bench Press" },
+          exercise_sets: [{ set_number: 1, reps: 10, weight: 45 }, { set_number: 2, reps: 8, weight: 52.5 }] },
+      ] },
+    ]);
+    expect(log).toContain("Flat Dumbbell Bench Press: 10x45, 8x52.5 |");
+    expect(log).toContain("Personal experience notes: Felt strong");
+    expect(log).not.toMatch(/22\.5|26\.25|per hand|per side|each/i);
+    expect(text).toContain("combined total in pounds");
+    expect(text).toContain("never halve or double it");
+    expect(text).not.toContain("per-hand weights in");
+    const plan = parseGeminiPlan(JSON.stringify({ summary: "ok", workouts: [{ date: "2026-12-06", title: "Chest", notes: "", exercises: [
+      { name: "Flat Dumbbell Bench Press", muscle_group: "Chest", primary_muscles: ["Chest"], supporting_muscles: [], sets: [{ reps: 10, weight: 52.5 }] }] }] }));
+    expect(plan.ok && plan.plan.workouts[0]?.exercises[0]?.sets[0]?.weight).toBe(52.5);
+  });
+
   it("repeats the log-reading conventions so a brand-new Gemini chat understands the paste", () => {
-    expect(text).toContain("total pounds");
+    expect(text).toContain("combined total in pounds");
     expect(text).toContain("reps = steps and weight = minutes");
     expect(text).toContain("Core and oblique moves go under \"Back & Posterior Neck\"");
     expect(text).toContain("✪");
