@@ -17,6 +17,13 @@ describe("AI trainer planning rules", () => {
     expect(findLibraryExercise(lib, "Zottman Curls")).toBeUndefined();
   });
 
+  it("preserves compound and machine symbols when matching trimmed names case-insensitively", () => {
+    const lib = [{ name: "✪ Flyes to Bench Press" }, { name: "➭ Leg Press Machine" }];
+    expect(findLibraryExercise(lib, "  ✪ fLYES TO BENCH pRESS  ")).toBe(lib[0]);
+    expect(findLibraryExercise(lib, "  ➭ leg press machine  ")).toBe(lib[1]);
+    expect(findLibraryExercise(lib, "leg press machine")?.name).toBe("➭ Leg Press Machine");
+  });
+
   it("new trainer exercises are flagged for 14 days", () => {
     const now = new Date("2026-12-20T00:00:00Z");
     expect(isNewTrainerExercise("2026-12-10T00:00:00Z", now)).toBe(true);
@@ -100,12 +107,12 @@ describe("pickTrainerWeek", () => {
 describe("coachCheckIn", () => {
   it("shares two consecutive weeks and plans only the week after the most recent one", () => {
     const shared = coachCheckIn({ reviewedWeek: "2026-12-20", plannedWeek: "2026-12-27",
-      previousLogText: "Earlier week: 10x180 | Personal experience notes: tired",
-      logText: "Latest week: 12x200 | Personal experience notes: stronger", libraryText: "Chest:" });
+      previousLogText: "Earlier week: 10x180 | NOTES: tired",
+      logText: "Latest week: 12x200 | NOTES: stronger", libraryText: "Chest:" });
     expect(shared).toContain("comparison baseline (2026-12-13 to 2026-12-19)");
     expect(shared).toContain("basis for next week's plan (2026-12-20 to 2026-12-26)");
-    expect(shared).toContain("Earlier week: 10x180 | Personal experience notes: tired");
-    expect(shared).toContain("Latest week: 12x200 | Personal experience notes: stronger");
+    expect(shared).toContain("Earlier week: 10x180 | NOTES: tired");
+    expect(shared).toContain("Latest week: 12x200 | NOTES: stronger");
     expect(shared).toContain("calculate week-over-week progress");
     expect(shared).toContain("Use the most recent week as the basis for next week's exercises");
     expect(shared).toContain("Plan next week from 2026-12-27 (Sunday) to 2027-01-02 (Saturday)");
@@ -119,30 +126,31 @@ describe("coachCheckIn", () => {
   });
   it("includes personal notes beside the exercise in the shared week", () => {
     const logText = describeWeek([{ date: "2026-11-29", title: "Chest", notes: "Plan instructions", workout_exercises: [
-      { position: 0, completed: true, weight_direction: "same", notes: "Left shoulder felt tight.\nReduced weight.", exercises: { name: "Flat Dumbbell Bench Press" }, exercise_sets: [{ set_number: 1, reps: 10, weight: 40 }] },
-      { position: 1, completed: false, weight_direction: "same", notes: null, exercises: { name: "Flyes" }, exercise_sets: [] },
+      { position: 0, completed: true, notes: "Left shoulder felt tight.\nReduced weight.", exercises: { name: "Flat Dumbbell Bench Press" }, exercise_sets: [{ set_number: 1, reps: 10, weight: 40 }] },
+      { position: 1, completed: false, notes: null, exercises: { name: "Flyes" }, exercise_sets: [] },
     ] }]);
     const shared = coachCheckIn({ reviewedWeek: "2026-11-29", plannedWeek: "2026-12-06", logText, libraryText: "Chest:" });
     expect(shared).toContain("Notes: Plan instructions");
-    expect(shared).toContain("next-time weight: same\n    Personal experience notes: Left shoulder felt tight.\nReduced weight.");
-    expect(shared.match(/Personal experience notes:/g)).toHaveLength(1);
+    expect(shared).toContain("completed: yes\n    NOTES: Left shoulder felt tight.\nReduced weight.");
+    expect(shared).toContain("Flyes: no sets | completed: no\n    NOTES: none");
+    expect(logText.match(/NOTES:/g)).toHaveLength(2);
   });
   const text = coachCheckIn({
     reviewedWeek: "2026-11-29",
     plannedWeek: "2026-12-06",
-    logText: "2026-11-29 — Chest A\n  - Flat Dumbbell Bench Press: 10x40 | completed: yes | next-time weight: up",
+    logText: "2026-11-29 — Chest A\n  - Flat Dumbbell Bench Press: 10x40 | completed: yes",
     libraryText: "Chest: Flat Dumbbell Bench Press",
   });
 
   it("shares weights as exact combined totals with no per-hand split", () => {
     const log = describeWeek([
       { date: "2026-11-29", title: "Chest A", notes: null, workout_exercises: [
-        { position: 0, completed: true, weight_direction: "up", notes: "Felt strong", exercises: { name: "Flat Dumbbell Bench Press" },
+        { position: 0, completed: true, notes: "Felt strong", exercises: { name: "Flat Dumbbell Bench Press" },
           exercise_sets: [{ set_number: 1, reps: 10, weight: 45 }, { set_number: 2, reps: 8, weight: 52.5 }] },
       ] },
     ]);
     expect(log).toContain("Flat Dumbbell Bench Press: 10x45, 8x52.5 |");
-    expect(log).toContain("Personal experience notes: Felt strong");
+    expect(log).toContain("NOTES: Felt strong");
     expect(log).not.toMatch(/22\.5|26\.25|per hand|per side|each/i);
     expect(text).toContain("combined total in pounds");
     expect(text).toContain("never halve or double it");
@@ -167,6 +175,31 @@ describe("coachCheckIn", () => {
     expect(text).toContain("usually 1-2; 3 only for a multi-joint compound");
     expect(text).toContain('{ "reps": 10, "weight": 40 }');
     expect(text).toContain('"muscle_group": "Chest"');
+  });
+
+  it("uses logged performance and NOTES instead of direction flags", () => {
+    const rows = [{ date: "2026-11-29", title: "Chest", notes: null, workout_exercises: [
+      { position: 0, completed: true, weight_direction: "same", notes: "Fatigued; keep the setup and protect my shoulder", exercises: { name: "✪ Flyes to Bench Press" }, exercise_sets: [{ set_number: 1, reps: 8, weight: 52.5 }] },
+    ] }];
+    const log = describeWeek(rows);
+    const shared = coachCheckIn({ reviewedWeek: "2026-11-29", plannedWeek: "2026-12-06", logText: log, libraryText: "Chest:" });
+    expect(log).toBe("2026-11-29 — Chest\n  - ✪ Flyes to Bench Press: 8x52.5 | completed: yes\n    NOTES: Fatigued; keep the setup and protect my shoulder");
+    expect(shared).not.toMatch(/up\/same\/down|next-time weight|weight_direction|Remember what you learn/);
+    expect(shared).toContain("Drive progression strictly from actual logged sets, reps, combined-total weights, completed: yes/no status, and per-exercise NOTES");
+    expect(shared).toContain("Ignore any default direction flags");
+  });
+
+  it("provides a valid JSON example with scannable newline bullets", () => {
+    const example = text.slice(text.indexOf('{\n  "summary"'), text.indexOf("\nBody areas:"));
+    const parsed = parseGeminiPlan(example.replace("YYYY-MM-DD", "2026-12-06"));
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.plan.summary.split("\n")).toEqual([
+        "- Overview: concise week-over-week review", "Highlights", "- Key logged progress and NOTES", "Next Week Focus", "- Priorities based on the most recent week's performance and NOTES",
+      ]);
+    }
+    expect(text).not.toContain('"summary": "120-200');
+    expect(text).toContain("encode line breaks as \\n");
   });
 
   it("says so when nothing was logged", () => {

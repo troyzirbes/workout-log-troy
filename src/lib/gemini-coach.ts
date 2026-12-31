@@ -21,7 +21,6 @@ type WeekRow = {
   workout_exercises: {
     position: number;
     completed: boolean;
-    weight_direction: string;
     notes: string | null;
     exercises: { name: string } | null;
     exercise_sets: { set_number: number; reps: number; weight: number }[];
@@ -44,7 +43,7 @@ export function describeWeek(rows: WeekRow[]) {
             .sort((a, b) => a.set_number - b.set_number)
             .map((s) => `${s.reps}x${s.weight}`)
             .join(", ");
-          return `  - ${e.exercises?.name ?? "Exercise"}: ${sets || "no sets"} | completed: ${e.completed ? "yes" : "no"} | next-time weight: ${e.weight_direction}${e.notes ? `\n    Personal experience notes: ${e.notes}` : ""}`;
+          return `  - ${e.exercises?.name ?? "Exercise"}: ${sets || "no sets"} | completed: ${e.completed ? "yes" : "no"}\n    NOTES: ${e.notes || "none"}`;
         });
       return `${w.date} — ${w.title}${w.notes ? `\n  Notes: ${w.notes}` : ""}\n${lines.join("\n")}`;
     })
@@ -57,16 +56,19 @@ export function describeWeek(rows: WeekRow[]) {
  */
 export const COACH_READING = `How to read my log: every weight is the combined total in pounds for the whole exercise (both dumbbells added together, or the single dumbbell for one-dumbbell moves), 0 means bodyweight. The combined total is the only number I track: never halve or double it, and never add per-hand, per-side or per-dumbbell figures anywhere (not in the summary, not in notes, not in the JSON); I split the total myself when I load the weights. For "Stair Climber", reps = steps and weight = minutes. Names starting with ✪ are compound moves and ➭ are gym machines; I mostly train with dumbbells at home. The six headers are exactly: ${TRAINER_MUSCLE_GROUPS.join("; ")}. Core and oblique moves go under "Back & Posterior Neck".
 
-What to do: compare the two weeks to calculate week-over-week progress in weights, reps, sets, completion and muscle balance, considering my personal experience notes. Review what got done and what was skipped in the most recent week. Use the most recent week as the basis for next week's exercises, using my up/same/down choices and completion for progression. If either week has no logged workouts, say so rather than inventing a comparison. Use my library's exact names whenever possible (copy symbols, capitalization, and spacing identically). Add a new exercise only when it really helps, with a clear standard name. Rest days simply have no workout. Put form cues and rep ranges in each day's notes.`;
+My check-in lists each exercise's actual logged sets as reps x combined-total weight, completed: yes/no, and per-exercise NOTES.
+
+What to do: compare the two weeks to calculate week-over-week progress in weights, reps, sets, completion and muscle balance. Review what got done and what was skipped in the most recent week. Use the most recent week as the basis for next week's exercises. Drive progression strictly from actual logged sets, reps, combined-total weights, completed: yes/no status, and per-exercise NOTES (form cues, fatigue, joint comfort, setup quirks, or requested bumps). Ignore any default direction flags; they are not evidence of performance or requested progression. Do not treat an incomplete exercise's prescribed sets as confirmed completed work. If either week has no logged workouts, say so rather than inventing a comparison. Use my library's exact names whenever possible (copy symbols, capitalization, and spacing identically). Add a new exercise only when it really helps, with a clear standard name. Rest days simply have no workout. Put form cues and rep ranges in each day's notes. Write a concise, scannable summary using newline-formatted bullets: overview, Highlights, and Next Week Focus. Encode line breaks as \\n inside the JSON string; do not write a 120–200 word paragraph.`;
 
 /** Output contract repeated in every check-in so a fresh chat still replies in a shape the site can read. */
 export const COACH_JSON_RULES = `Rules for the JSON:
 1. "muscle_group" must be one of the six exact headers listed above.
 2. "primary_muscles" (usually 1-2; 3 only for a multi-joint compound (✪) whose main movers genuinely number three) and "supporting_muscles" (0 or more) must ONLY use the exact body-area names listed above.
 3. Repeat one object like { "reps": 10, "weight": 40 } inside "sets" for every prescribed set (e.g., 3 objects for 3 sets). Every exercise needs at least one set; reps are whole numbers and weights are plain numbers (no ranges, units, or text inside JSON; put rep ranges in "notes"). Every "weight" is the combined total, exactly as in my log; do not write per-hand or per-side splits.
-4. Match exercise names case-insensitively after trimming whitespace so existing library exercises never duplicate.
+4. Match exercise names case-insensitively after trimming whitespace so existing library exercises never duplicate. Preserve the existing library name, including ✪ and ➭ symbols, in the reply.
 5. No trailing commas and no comments inside the JSON.
-6. Only include dates inside the week I asked you to plan.`;
+6. Only include dates inside the week I asked you to plan.
+7. "summary" is a concise string of newline-formatted bullets with overview, Highlights, and Next Week Focus; encode line breaks as \\n, not literal unescaped newlines inside the JSON string.`;
 
 /** Share two consecutive weeks ending with the latest Done-anchored week. */
 export async function buildCoachMessage(supabase: Db, reviewedWeek: string, plannedWeek: string) {
@@ -74,7 +76,7 @@ export async function buildCoachMessage(supabase: Db, reviewedWeek: string, plan
     supabase
       .from("workouts")
       .select(
-        "date, title, notes, workout_exercises(position, completed, weight_direction, notes, exercises(name), exercise_sets(set_number, reps, weight))",
+        "date, title, notes, workout_exercises(position, completed, notes, exercises(name), exercise_sets(set_number, reps, weight))",
       )
       .gte("date", addDays(reviewedWeek, -7))
       .lte("date", addDays(reviewedWeek, 6))
@@ -115,7 +117,7 @@ ${o.libraryText}
 
 Plan next week from ${o.plannedWeek} (Sunday) to ${addDays(o.plannedWeek, 6)} (Saturday). Reply with ONE JSON code block and nothing my site can't read inside it:
 {
-  "summary": "120-200 word review of the most recent week, including week-over-week progress",
+  "summary": "- Overview: concise week-over-week review\\nHighlights\\n- Key logged progress and NOTES\\nNext Week Focus\\n- Priorities based on the most recent week's performance and NOTES",
   "workouts": [
     { "date": "YYYY-MM-DD", "title": "Chest A (Heavy Press)", "notes": "form cues and rep ranges",
       "exercises": [
